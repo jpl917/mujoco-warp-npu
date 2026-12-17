@@ -1,6 +1,22 @@
 # MJWarp Ascend
 
-基于 PyTorch 和 torch_npu 的 MuJoCo Warp 刚体仿真移植，当前版本 0.2.0。以 MuJoCo 3.5.0 和 MuJoCo Warp 3.5.0.2 为数值基线，在昇腾 910B3 实测。支持多环境仿真、接触与摩擦、传感器、轨迹和相机观测。生产部署前需在目标模型和业务负载上完成验收。
+基于 PyTorch 和 torch_npu 的 MuJoCo Warp 刚体仿真移植，当前版本 0.3.0。以 MuJoCo 3.5.0 和 MuJoCo Warp 3.5.0.2 为数值基线，在昇腾 910B3 实测。支持多环境仿真、接触与摩擦、传感器、轨迹和相机观测。生产部署前需在目标模型和业务负载上完成验收。
+
+## 视觉强化学习
+
+支持图像伺服、移动机器人导航和平行夹爪抓取。使用三种渲染后端、按环境随机化、非对称 Actor-Critic、PPO、行为克隆及 DAgger。安装包自带三个独立 MJCF 场景。
+
+- [运行训练、继续训练和独立评估](docs/training.md)
+- [并行相机、点云、标签、纹理及高斯合成](docs/vision.md)
+- [0.3.0 实机实验与兼容限制](docs/validation-v3.md)
+
+在 212 的项目根目录，用以下命令运行单卡示例。物理卡号应按当前资源使用情况调整。
+
+```bash
+bash scripts/train-212.sh 3 --task servo --backend triton --graph --worlds 256 --size 32 --updates 10 --checkpoint artifacts/demo.pt
+bash scripts/run-212.sh 3 python tools/evaluate_visual.py artifacts/demo.pt --backend triton --graph --ablate
+bash scripts/run-212.sh 3 make vision-bench
+```
 
 ## 从 212 开始
 
@@ -46,8 +62,8 @@ print(data.qpos.shape, data.qpos.device)
 | [碰撞](docs/collision.md) | 19 种组合，包括盒对盒、胶囊对盒、部分凸网格和高度场。支持逐环境摩擦与接触力查询 | 未实现通用凸网格互撞和 SDF。圆柱对要求轴线始终平行 |
 | [积分与轨迹](docs/trajectory.md) | Euler、RK4、implicit、implicitfast，分步控制、批量控制序列、位姿积分与差分 | 分步模式下 RK4 按 MuJoCo 规则使用 Euler |
 | [状态](docs/state.md)与[传感器](docs/sensors.md) | 局部重置、关键帧、动捕、快照、雅可比、IMU、接触、力矩、子树、能量和测距 | 同步采样。部分传感器受对象或约束类型限制 |
-| [相机](docs/rendering.md)与[射线](docs/raycast.md) | 透视、正交、跟踪和多相机，三角网格、RGB、深度、几何编号、批量射线 | 基础着色。暂不支持纹理、阴影、3DGS 或 OptiX |
-| 运行时 | 单卡多环境、设备张量、原地写入、NPUGraph | NPU 使用 FP32。未实现 Warp 编译器、自动微分或分布式调度 |
+| [相机](docs/vision.md)与[射线](docs/raycast.md) | 多视图 RGB-D、点云、分割、法线、网格光栅化、二维纹理、小规模高斯叠加 | 融合算子支持透视平面、球和盒体。未实现通用 PBR、BVH、阴影或 OptiX |
+| 运行时 | 单卡多环境、物理与相机 NPUGraph、多卡 DDP 训练 | NPU 使用 FP32，深度缓存使用 FP16。未实现 Warp 编译器或可微物理 |
 
 ## 应用迁移
 
@@ -59,6 +75,10 @@ print(data.qpos.shape, data.qpos.device)
 
 ```text
 src/mjwarp_ascend/
+  rendering/                                  相机批处理、Triton、网格与高斯
+  environments/                               向量环境、奖励、终止与随机化
+  tasks/                                      随包分发的 MJCF 任务
+  training/                                   视觉策略、PPO、示范及分布式训练
   model.py, io.py, state.py                   模型编译、批量状态、主机传输
   dynamics.py, math3d.py, support.py           运动学、惯量、雅可比
   forces.py, activation.py, transmission.py   驱动与传动
@@ -75,4 +95,4 @@ scripts/                                      212 容器入口
 docs/                                         设计、验证记录、部署与使用
 ```
 
-参见[实测记录](docs/validation.md)、[环境复建](docs/operations.md)和[贡献指南](CONTRIBUTING.md)。项目采用 Apache-2.0 许可，来源和改动见 NOTICE。
+参见[0.2.0 物理实测](docs/validation.md)、[环境复建](docs/operations.md)和[贡献指南](CONTRIBUTING.md)。项目采用 Apache-2.0 许可，来源和改动见 NOTICE。

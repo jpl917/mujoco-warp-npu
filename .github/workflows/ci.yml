@@ -20,3 +20,9 @@ jobs:
       - run: python -m pip install '.[dev]'
       - run: make lint test build
       - run: python examples/friction_sweep.py --device cpu
+      - run: OMP_NUM_THREADS=1 make vision-smoke DEVICE=cpu
+      - run: |
+          cd /tmp
+          mjw-train --device cpu --worlds 2 --size 16 --substeps 1 --horizon 2 --minibatch 4 --updates 1
+        env:
+          OMP_NUM_THREADS: "1"

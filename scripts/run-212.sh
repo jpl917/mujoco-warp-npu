@@ -17,6 +17,7 @@ docker exec --workdir "$repo" --env "ASCEND_RT_VISIBLE_DEVICES=$card" \
         source /usr/local/Ascend/cann/set_env.sh
         test -x .venv/bin/python || { echo "Missing .venv, see docs/operations.md" >&2; exit 1; }
         export PATH="$PWD/.venv/bin:$PATH"
+        export TRITON_CACHE_DIR="$PWD/.checks/triton-v3"
         export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
         exec "$@"
     ' mjwarp-ascend "$@"

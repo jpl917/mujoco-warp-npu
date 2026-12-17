@@ -11,6 +11,7 @@
 | Python | 3.11.16 |
 | PyTorch / torch_npu | 2.6.0+cpu / 2.6.0 |
 | MuJoCo / NumPy | 3.5.0 / 1.26.4 |
+| 融合渲染 | triton-ascend 3.2.1，使用 212 容器的预装编译工具链 |
 | 仅用于对照 | mujoco-warp 3.5.0.2 / warp-lang 1.12.0 |
 
 PyTorch 的版本标记包含 `+cpu`。设备由独立的 torch_npu 扩展注册。确认运行位置应检查状态张量的 `device`、实际芯片名和图回放测试。
@@ -30,7 +31,7 @@ ASCEND_RT_VISIBLE_DEVICES=1 make compare
 ASCEND_RT_VISIBLE_DEVICES=1 make bench
 ```
 
-基础环境需有 setuptools ≥ 77 和 wheel。安装普通运行包可省略 dev 和 reference。实机使用 `make build` 生成 wheel 和源码包。在相同平台安装已构建的 wheel 时，可在已满足所有依赖的虚拟环境中执行 `python -m pip install --no-deps dist/mjwarp_ascend-0.2.0-py3-none-any.whl`。
+基础环境需有 setuptools ≥ 77 和 wheel。安装普通运行包可省略 dev 和 reference。实机使用 `make build` 生成 wheel 和源码包。在相同平台安装已构建的 wheel 时，可在已满足所有依赖的虚拟环境中执行 `python -m pip install --no-deps dist/mjwarp_ascend-0.3.0-py3-none-any.whl`。
 
 ## CPU 开发
 
@@ -42,7 +43,7 @@ make lint test
 python examples/friction_sweep.py --device cpu
 ```
 
-CPU 测试跳过 NPU 专用图回放。上游差分另需 reference 依赖。Warp 在 ARM64 上运行 CPU 参考程序时可能打印缺少 CUDA 驱动的提示。差分报告中的 `reference_device` 和 `candidate_device` 分别给出两侧的设备。
+CPU 测试跳过 NPU 专用图回放。新的并行相机图测试还需要 Triton Ascend。上游差分另需 reference 依赖。Warp 在 ARM64 上运行 CPU 参考程序时可能打印缺少 CUDA 驱动的提示。差分报告中的 `reference_device` 和 `candidate_device` 分别给出两侧的设备。
 
 ## 排查建议
 

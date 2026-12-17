@@ -7,20 +7,26 @@ from .io import get_data_into, put_data
 from .model import Data, Model, make_data, put_model, reset_data, reset_data_keyframe
 from .raycast import RayCaster, RayHits
 from .render import Camera, Frame
+from .rendering import Appearance, CameraGraph, GaussianLayer, Imager, VisualFrame, refresh_poses
 from .state import State, get_state, set_state, state_size
 from .support import apply_ft, jac, mul_m, xfrc_accumulate
 from .trajectory import Rollout, differentiate_pos, integrate_pos, rollout
 
 __all__ = [
+    "Appearance",
     "Camera",
+    "CameraGraph",
     "ContactBatch",
     "Data",
     "Frame",
+    "GaussianLayer",
+    "Imager",
     "Model",
     "RayCaster",
     "RayHits",
     "Rollout",
     "State",
+    "VisualFrame",
     "StepGraph",
     "apply_ft",
     "contacts",
@@ -35,6 +41,7 @@ __all__ = [
     "mul_m",
     "put_data",
     "put_model",
+    "refresh_poses",
     "reset_data",
     "reset_data_keyframe",
     "rollout",

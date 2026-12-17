@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "device": "npu:0",
+    "backend": "triton",
+    "worlds": 128,
+    "size": 64,
+    "graph": true,
+    "seed": 913
+  },
+  "valid": 128,
+  "success": 128,
+  "invalid": 0,
+  "max_valid_error_m": 1.6341078890036442e-06
+}

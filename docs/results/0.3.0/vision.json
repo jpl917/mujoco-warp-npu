@@ -1,0 +1,103 @@
+{
+  "torch": "2.6.0+cpu",
+  "torch_npu": "2.6.0",
+  "triton_ascend": "3.2.1",
+  "chip": "Ascend910B3",
+  "steps": 3,
+  "seed": 194,
+  "cases": [
+    {
+      "task": "navigation",
+      "worlds": 128,
+      "resolution": 64,
+      "cameras": [
+        "main",
+        "side"
+      ],
+      "timings": {
+        "tensor": {
+          "median_batch_ms": 43.068805670676134,
+          "views_per_s": 5943.977224664495
+        },
+        "triton": {
+          "median_batch_ms": 3.9550616638734937,
+          "views_per_s": 64727.18297627746
+        },
+        "triton_graph": {
+          "median_batch_ms": 2.044107338103155,
+          "views_per_s": 125238.04167620529
+        }
+      },
+      "error": {
+        "pixels": 1048576,
+        "different_ids": 1,
+        "max_depth": 0.1528162956237793,
+        "max_depth_same_id": 0.000553131103515625,
+        "mean_depth": 2.0589510540958145e-07,
+        "mean_rgb_byte": 3.369649493834004e-05
+      }
+    },
+    {
+      "task": "navigation",
+      "worlds": 512,
+      "resolution": 64,
+      "cameras": [
+        "main",
+        "side"
+      ],
+      "timings": {
+        "tensor": {
+          "median_batch_ms": 160.92536633368582,
+          "views_per_s": 6363.198191369601
+        },
+        "triton": {
+          "median_batch_ms": 6.785302306525409,
+          "views_per_s": 150914.42558354718
+        },
+        "triton_graph": {
+          "median_batch_ms": 5.8955900215854244,
+          "views_per_s": 173689.1466758791
+        }
+      },
+      "error": {
+        "pixels": 4194304,
+        "different_ids": 1,
+        "max_depth": 0.1528162956237793,
+        "max_depth_same_id": 0.000553131103515625,
+        "mean_depth": 9.619155605378182e-08,
+        "mean_rgb_byte": 4.204114156891592e-05
+      }
+    },
+    {
+      "task": "navigation",
+      "worlds": 1024,
+      "resolution": 64,
+      "cameras": [
+        "main",
+        "side"
+      ],
+      "timings": {
+        "tensor": {
+          "median_batch_ms": 323.0667649768293,
+          "views_per_s": 6339.246935991342
+        },
+        "triton": {
+          "median_batch_ms": 12.122720673990747,
+          "views_per_s": 168938.9745978373
+        },
+        "triton_graph": {
+          "median_batch_ms": 11.108862313752374,
+          "views_per_s": 184357.3124013473
+        }
+      },
+      "error": {
+        "pixels": 8388608,
+        "different_ids": 3,
+        "max_depth": 0.26605844497680664,
+        "max_depth_same_id": 0.000553131103515625,
+        "mean_depth": 1.3059425896244647e-07,
+        "mean_rgb_byte": 4.0451686800224707e-05
+      }
+    }
+  ]
+}

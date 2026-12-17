@@ -1,5 +1,7 @@
 # 批量相机观测
 
+本页描述兼容接口 `Camera.render`。训练用的通道优先图像和新后端见[并行视觉](vision.md)。
+
 `Camera` 将 MuJoCo Warp 的 `render.py`、`render_util.py` 和 `ray.py` 中的针孔投影、图元求交和最近命中选择移植到 PyTorch 设备张量上。用于为并行仿真生成几何观测。它直接读取当前刚体位姿，无需创建 OpenGL 窗口。
 
 ## 示例

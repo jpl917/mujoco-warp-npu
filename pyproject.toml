@@ -4,13 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mjwarp-ascend"
-version = "0.2.0"
+version = "0.3.0"
 description = "Batched MuJoCo Warp rigid-body stages ported to Ascend with PyTorch"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = ["mujoco==3.5.0", "numpy>=1.26,<2", "torch==2.6.0"]
+
+[project.scripts]
+mjw-train = "mjwarp_ascend.training.cli:main"
 
 [project.optional-dependencies]
 ascend = ["torch-npu==2.6.0"]
@@ -19,6 +22,9 @@ dev = ["ruff==0.17.7", "build==1.6.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mjwarp_ascend = ["tasks/*.xml", "py.typed"]
 
 [tool.ruff]
 line-length = 100

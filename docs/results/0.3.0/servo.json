@@ -1,0 +1,137 @@
+{
+  "settings": {
+    "env": {
+      "task": "servo",
+      "worlds": 256,
+      "size": 32,
+      "views": [
+        "main"
+      ],
+      "device": "npu:0",
+      "backend": "triton",
+      "graph": true,
+      "substeps": 4,
+      "camera_stride": 1,
+      "horizon": 64,
+      "randomize": true,
+      "iterations": 8
+    },
+    "ppo": {
+      "horizon": 16,
+      "epochs": 3,
+      "minibatch": 512,
+      "learning_rate": 0.0003,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "clip": 0.2,
+      "entropy": 0.002,
+      "max_grad_norm": 0.7
+    },
+    "workers": 1,
+    "rollout_bytes": 21397504,
+    "initial_update": 0,
+    "seed": 7301,
+    "torch": "2.6.0+cpu"
+  },
+  "weights_sha256": "f57aa1b3c047043099e144196d0feb91b9784dc572c6664a904c63994145aac9",
+  "evaluation": {
+    "task": "servo",
+    "device": "npu:0",
+    "horizon": 64,
+    "updates": 160,
+    "results": [
+      {
+        "seed": 913,
+        "blank": false,
+        "worlds": 256,
+        "success": 247,
+        "invalid": 0,
+        "return": 7.550682544708252
+      },
+      {
+        "seed": 913,
+        "blank": true,
+        "worlds": 256,
+        "success": 10,
+        "invalid": 0,
+        "return": 0.5850268006324768
+      },
+      {
+        "seed": 1107,
+        "blank": false,
+        "worlds": 256,
+        "success": 242,
+        "invalid": 0,
+        "return": 7.372312545776367
+      },
+      {
+        "seed": 1107,
+        "blank": true,
+        "worlds": 256,
+        "success": 3,
+        "invalid": 0,
+        "return": 0.22452297806739807
+      },
+      {
+        "seed": 3919,
+        "blank": false,
+        "worlds": 256,
+        "success": 243,
+        "invalid": 0,
+        "return": 7.521299362182617
+      },
+      {
+        "seed": 3919,
+        "blank": true,
+        "worlds": 256,
+        "success": 3,
+        "invalid": 0,
+        "return": 0.44448190927505493
+      }
+    ]
+  },
+  "before": {
+    "return": -0.5763185024261475,
+    "success_fraction": 0.01953125
+  },
+  "after": {
+    "return": 7.330522537231445,
+    "success_fraction": 0.93359375
+  },
+  "updates": 160,
+  "invalid": 0.0,
+  "transitions": 655360,
+  "medians_excluding_first": {
+    "collect_s": 0.13086138397920877,
+    "optimize_s": 0.2904838139656931,
+    "transitions_per_s": 9821.577121593338
+  },
+  "first": {
+    "update": 1,
+    "collect_s": 0.11773018096573651,
+    "optimize_s": 2.300505634979345,
+    "transitions_per_s": 1693.7967641502423,
+    "policy_loss": -0.00310013466514647,
+    "value_loss": 0.15835586190223694,
+    "grad_norm": 0.27369993925094604,
+    "approx_kl": 0.003918235190212727,
+    "reward": -0.012853764928877354,
+    "ended": 1.0,
+    "successes": 1.0,
+    "invalid": 0.0
+  },
+  "last": {
+    "update": 160,
+    "collect_s": 0.13210990990046412,
+    "optimize_s": 0.27937648608349264,
+    "transitions_per_s": 9954.156540717562,
+    "policy_loss": -0.005416656844317913,
+    "value_loss": 0.2541997730731964,
+    "grad_norm": 1.6650593280792236,
+    "approx_kl": 0.012850840575993061,
+    "reward": 0.5468944311141968,
+    "ended": 293.0,
+    "successes": 286.0,
+    "invalid": 0.0
+  }
+}

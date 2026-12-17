@@ -1,0 +1,64 @@
+[
+  {
+    "env": {
+      "task": "servo",
+      "worlds": 16,
+      "size": 32,
+      "views": [
+        "main"
+      ],
+      "device": "npu:0",
+      "backend": "triton",
+      "graph": true,
+      "substeps": 4,
+      "camera_stride": 1,
+      "horizon": 128,
+      "randomize": true,
+      "iterations": 8
+    },
+    "ppo": {
+      "horizon": 4,
+      "epochs": 2,
+      "minibatch": 32,
+      "learning_rate": 0.0003,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "clip": 0.2,
+      "entropy": 0.002,
+      "max_grad_norm": 0.7
+    },
+    "workers": 2,
+    "rollout_bytes": 334336,
+    "initial_update": 0,
+    "seed": 7301,
+    "torch": "2.6.0+cpu"
+  },
+  {
+    "update": 1,
+    "collect_s": 1.7518374930368736,
+    "optimize_s": 2.125346072949469,
+    "transitions_per_s": 33.01365484031118,
+    "policy_loss": -0.005872455425560474,
+    "value_loss": 0.026819633319973946,
+    "grad_norm": 0.7139351963996887,
+    "approx_kl": 0.0007612274494022131,
+    "reward": 0.006681711878627539,
+    "ended": 0.0,
+    "successes": 0.0,
+    "invalid": 0.0
+  },
+  {
+    "update": 2,
+    "collect_s": 0.026518560014665127,
+    "optimize_s": 0.05881153396330774,
+    "transitions_per_s": 1500.0569439551064,
+    "policy_loss": -0.008209207095205784,
+    "value_loss": 0.03779638186097145,
+    "grad_norm": 0.7080550193786621,
+    "approx_kl": 0.0008612056262791157,
+    "reward": -0.004365024156868458,
+    "ended": 0.0,
+    "successes": 0.0,
+    "invalid": 0.0
+  }
+]

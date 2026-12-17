@@ -1,0 +1,24 @@
+<mujoco model="planar visual servo">
+  <option timestep=".01" gravity="0 0 0"/>
+  <default>
+    <geom contype="0" conaffinity="0"/>
+    <velocity kv="15" ctrlrange="-1 1"/>
+  </default>
+  <worldbody>
+    <camera name="main" pos="0 0 1.5" fovy="56"/>
+    <camera name="side" pos="0 -1.25 1.25" xyaxes="1 0 0 0 1 1" fovy="52"/>
+    <geom name="table" type="plane" size="0 0 .1" rgba=".21 .29 .35 1"/>
+    <body name="tool" pos="0 0 .075">
+      <joint type="slide" axis="1 0 0" name="x"/>
+      <joint type="slide" axis="0 1 0" name="y"/>
+      <geom name="tip" type="sphere" size=".055" mass=".35" rgba=".12 .68 1 1"/>
+    </body>
+    <body name="target" mocap="true" pos=".2 .2 .013">
+      <geom name="goal" type="box" size=".07 .07 .013" rgba="1 .22 .06 1"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <velocity joint="x"/>
+    <velocity joint="y"/>
+  </actuator>
+</mujoco>

@@ -16,3 +16,9 @@ kernel_meta/
 *.trace.json
 .env
 artifacts/
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.jsonl
+/fusion_result.json

@@ -1,0 +1,30 @@
+<mujoco model="egocentric mobile robot">
+  <option timestep=".01" gravity="0 0 0"/>
+  <default>
+    <geom type="box" rgba=".35 .45 .52 1" friction=".4 .001 .001" condim="1"/>
+  </default>
+  <worldbody>
+    <camera name="side" pos="0 .2 5" fovy="57"/>
+    <geom name="floor" type="plane" size="0 0 .1" rgba=".15 .19 .22 1" contype="0" conaffinity="0"/>
+    <geom name="left" pos="-1.6 .2 .38" size=".06 2.1 .38"/>
+    <geom name="right" pos="1.6 .2 .38" size=".06 2.1 .38"/>
+    <geom name="front" pos="0 2.3 .38" size="1.6 .06 .38"/>
+    <geom name="rear" pos="0 -1.9 .38" size="1.6 .06 .38"/>
+    <geom name="obstacle" pos="0 .2 .19" size=".23 .21 .19" rgba=".96 .63 .11 1"/>
+    <body name="base" pos="0 0 .15">
+      <joint name="x" type="slide" axis="1 0 0"/>
+      <joint name="y" type="slide" axis="0 1 0"/>
+      <joint name="yaw" type="hinge" axis="0 0 1"/>
+      <geom name="robot" type="sphere" size=".14" mass="1.5" rgba=".12 .62 1 1"/>
+      <camera name="main" pos="0 .12 .28" xyaxes="1 0 0 0 .24 1" fovy="84"/>
+    </body>
+    <body name="target" mocap="true" pos=".75 1.65 .22">
+      <geom name="goal" type="sphere" size=".19" rgba=".13 1 .18 1" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <velocity joint="x" kv="25"/>
+    <velocity joint="y" kv="25"/>
+    <velocity joint="yaw" kv=".65"/>
+  </actuator>
+</mujoco>

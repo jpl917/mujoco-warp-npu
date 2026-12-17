@@ -1,0 +1,88 @@
+{
+  "settings": {
+    "env": {
+      "task": "grasp",
+      "worlds": 128,
+      "size": 32,
+      "views": [
+        "main"
+      ],
+      "device": "npu:0",
+      "backend": "triton",
+      "graph": true,
+      "substeps": 5,
+      "camera_stride": 1,
+      "horizon": 155,
+      "randomize": true,
+      "iterations": 8
+    },
+    "ppo": {
+      "horizon": 8,
+      "epochs": 2,
+      "minibatch": 512,
+      "learning_rate": 0.0003,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "clip": 0.2,
+      "entropy": 0.002,
+      "max_grad_norm": 0.7
+    },
+    "workers": 1,
+    "rollout_bytes": 5533696,
+    "initial_update": 0,
+    "seed": 7301,
+    "torch": "2.6.0+cpu"
+  },
+  "weights_sha256": "81445d76ca2d4bbf63daead6c756450b214faf182bc3d0524ff4d274bc8898bf",
+  "evaluation": {
+    "task": "grasp",
+    "device": "npu:0",
+    "horizon": 155,
+    "updates": 0,
+    "results": [
+      {
+        "seed": 913,
+        "blank": false,
+        "worlds": 128,
+        "success": 17,
+        "invalid": 0,
+        "return": 9.449740409851074
+      },
+      {
+        "seed": 913,
+        "blank": true,
+        "worlds": 128,
+        "success": 0,
+        "invalid": 0,
+        "return": 7.220761299133301
+      }
+    ]
+  },
+  "cloning": {
+    "worlds": 128,
+    "teacher_success": 128,
+    "student_before_relabel": [
+      43,
+      4
+    ],
+    "length": 143,
+    "losses": [
+      {
+        "initial": 0.16360965371131897,
+        "final": 0.010483071208000183
+      },
+      {
+        "initial": 0.24139374494552612,
+        "final": 0.052507977932691574
+      },
+      {
+        "initial": 0.1031213253736496,
+        "final": 0.05056602507829666
+      }
+    ]
+  },
+  "after_cloning": {
+    "return": 10.468932151794434,
+    "success_fraction": 0.125
+  }
+}
