@@ -27,6 +27,38 @@
         "qvel": 8.940696716308594e-08,
         "qacc": 2.09808349609375e-05
       }
+    },
+    "arm_rk4": {
+      "passed": true,
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 5.21540641784668e-08,
+        "qacc": 1.52587890625e-05
+      }
+    },
+    "arm_implicitfast": {
+      "passed": true,
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 1.1920928955078125e-07,
+        "qacc": 1.9073486328125e-05
+      }
+    },
+    "elliptic_sphere": {
+      "passed": true,
+      "max_abs_error": {
+        "qpos": 1.1920928955078125e-07,
+        "qvel": 5.960464477539063e-08,
+        "qacc": 1.811981201171875e-05
+      }
+    },
+    "cg_sphere": {
+      "passed": true,
+      "max_abs_error": {
+        "qpos": 1.1920928955078125e-07,
+        "qvel": 3.1828880310058594e-05,
+        "qacc": 0.00714111328125
+      }
     }
   },
   "passed": true

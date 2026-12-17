@@ -7,34 +7,68 @@ midpoints and Jacobians remain on the device, with no host compaction.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
-from itertools import combinations
+from itertools import combinations, product
 
 import mujoco
 import numpy as np
 import torch
 from torch import Tensor
 
+from .collision_box import box_box, capsule_box, sphere_box
+from .collision_heightfield import HeightField
+from .collision_math import Manifold
+from .collision_math import length as _length
+from .collision_mesh import ConvexHull
+from .collision_round import (
+    capsule_capsule,
+    cylinder_cylinder,
+    parallel_cylinders,
+    plane_cylinder,
+    plane_ellipsoid,
+    sphere_cylinder,
+    sphere_ellipsoid,
+)
 from .dynamics import Kinematics
 from .math3d import cross, matmul3, matvec, quat_matrix
 
 _PLANE = int(mujoco.mjtGeom.mjGEOM_PLANE)
+_HFIELD = int(mujoco.mjtGeom.mjGEOM_HFIELD)
 _SPHERE = int(mujoco.mjtGeom.mjGEOM_SPHERE)
 _CAPSULE = int(mujoco.mjtGeom.mjGEOM_CAPSULE)
+_CYLINDER = int(mujoco.mjtGeom.mjGEOM_CYLINDER)
+_ELLIPSOID = int(mujoco.mjtGeom.mjGEOM_ELLIPSOID)
 _BOX = int(mujoco.mjtGeom.mjGEOM_BOX)
+_MESH = int(mujoco.mjtGeom.mjGEOM_MESH)
 _SUPPORTED = {
     (_PLANE, _SPHERE),
     (_PLANE, _BOX),
     (_PLANE, _CAPSULE),
+    (_PLANE, _CYLINDER),
+    (_PLANE, _ELLIPSOID),
+    (_PLANE, _MESH),
+    (_HFIELD, _SPHERE),
+    (_HFIELD, _CAPSULE),
     (_SPHERE, _SPHERE),
     (_SPHERE, _BOX),
     (_SPHERE, _CAPSULE),
+    (_SPHERE, _CYLINDER),
+    (_SPHERE, _ELLIPSOID),
+    (_SPHERE, _MESH),
+    (_CAPSULE, _CAPSULE),
+    (_CAPSULE, _BOX),
+    (_CAPSULE, _MESH),
+    (_BOX, _BOX),
+    (_CYLINDER, _CYLINDER),
 }
 
 
 def _ordered(m: mujoco.MjModel, i: int, j: int) -> tuple[int, int]:
     if m.geom_type[i] > m.geom_type[j]:
         i, j = j, i
+    if m.geom_type[i] == m.geom_type[j] == _CYLINDER and not parallel_cylinders(m, i, j):
+        raise NotImplementedError(
+            f"Unsupported collision pair {i}, {j}: cylinder axes must stay parallel"
+        )
     if (m.geom_type[i], m.geom_type[j]) not in _SUPPORTED:
         kinds = [mujoco.mjtGeom(int(m.geom_type[g])).name for g in (i, j)]
         raise NotImplementedError(f"Unsupported collision pair {i}, {j}: {' / '.join(kinds)}")
@@ -82,10 +116,6 @@ def candidates(m: mujoco.MjModel) -> Iterator[tuple[int, int, int | None]]:
         yield (*_ordered(m, i, j), None)
 
 
-def _length(x: Tensor) -> Tensor:
-    return (x * x).sum(-1, keepdim=True).sqrt()
-
-
 def tangents(normal: Tensor, hint: Tensor | None = None) -> tuple[Tensor, Tensor]:
     """Construct orthonormal pyramid axes with MuJoCo's preferred tangent."""
     x, y, z = normal.unbind(-1)
@@ -99,16 +129,6 @@ def tangents(normal: Tensor, hint: Tensor | None = None) -> tuple[Tensor, Tensor
         default = torch.where(_length(axis) > 1e-7, axis, default)
     second = default / _length(default).clamp_min(1e-15)
     return cross(second, normal), second
-
-
-@dataclass(frozen=True)
-class Manifold:
-    """Signed gaps (B, P) and corresponding world vectors (B, P, 3)."""
-
-    gap: Tensor
-    point: Tensor
-    normal: Tensor
-    tangent_hint: Tensor | None = None
 
 
 def point_jacobian(kin: Kinematics, body: int, points: Tensor) -> Tensor:
@@ -132,8 +152,29 @@ class PrimitivePair:
         self._rot_b = quat_matrix(constant(m.geom_quat[j]))
         self._radius_a = float(m.geom_size[i, 0])
         self._radius_b = float(m.geom_size[j, 0])
+        self._half_a = float(m.geom_size[i, 1])
         self._half = float(m.geom_size[j, 1])
         self._size = constant(m.geom_size[j])
+        if self._second == _MESH:
+            self._hull = ConvexHull(m, j, device, dtype, capsule=self._first == _CAPSULE)
+        if self._first == _BOX:
+            self._size_a = constant(m.geom_size[i])
+        if self._first == _CAPSULE and self._second == _BOX:
+            self._features = constant(
+                np.array([x for x in product((-1, 0, 1), repeat=3) if any(x)])
+            )
+        self._margin = float(m.geom_margin[i] + m.geom_margin[j])
+        for k in range(m.npair):
+            if {i, j} == {m.pair_geom1[k], m.pair_geom2[k]}:
+                self._margin = float(m.pair_margin[k])
+                break
+        if m.opt.enableflags & int(mujoco.mjtEnableBit.mjENBL_OVERRIDE):
+            self._margin = float(m.opt.o_margin)
+        if self._first == _HFIELD:
+            if self._margin:
+                raise NotImplementedError("Height field collisions require zero margin")
+            half = self._half if self._second == _CAPSULE else 0.0
+            self._field = HeightField(m, i, self._radius_b, half, device, dtype)
         if self._first == _PLANE and self._second == _BOX:
             # Opposite corners have opposite projection onto any plane normal.
             # One representative per pair suffices to pick the four lower corners.
@@ -145,8 +186,26 @@ class PrimitivePair:
         ra, rb = kin.xmat[:, self.a], kin.xmat[:, self.b]
         a = kin.xpos[:, self.a] + matvec(ra, self._offset_a)
         b = kin.xpos[:, self.b] + matvec(rb, self._offset_b)
+        if self._first == _HFIELD:
+            axis = matvec(rb, self._rot_b[:, 2]) if self._second == _CAPSULE else None
+            return self._field.collide(a, matmul3(ra, self._rot_a), b, axis)
+        if self._second == _MESH:
+            rotation = matmul3(rb, self._rot_b)
+            if self._first == _PLANE:
+                normal = matvec(ra, self._rot_a[:, 2])
+                return self._hull.plane(a, normal, b, rotation, self._margin)
+            if self._first == _CAPSULE:
+                axis = matvec(ra, self._rot_a[:, 2])
+                return self._hull.capsule(a, axis, self._radius_a, self._half_a, b, rotation)
+            return self._hull.sphere(a, self._radius_a, b, rotation)
         if self._first == _PLANE:
             normal = matvec(ra, self._rot_a[:, 2])[:, None]
+            if self._second == _CYLINDER:
+                return plane_cylinder(
+                    a, normal[:, 0], b, matmul3(rb, self._rot_b), self._radius_b, self._half
+                )
+            if self._second == _ELLIPSOID:
+                return plane_ellipsoid(a, normal[:, 0], b, matmul3(rb, self._rot_b), self._size)
             hint = None
             if self._second == _BOX:
                 rotation = matmul3(rb, self._rot_b)
@@ -163,8 +222,51 @@ class PrimitivePair:
             gap = ((surface - a[:, None]) * normal).sum(-1)
             return Manifold(gap, surface - 0.5 * gap[..., None] * normal, normal, hint)
 
+        if self._first == _BOX:
+            return box_box(
+                a, matmul3(ra, self._rot_a), self._size_a, b, matmul3(rb, self._rot_b), self._size
+            )
+        if self._first == _CAPSULE and self._second == _BOX:
+            return capsule_box(
+                a,
+                matvec(ra, self._rot_a[:, 2]),
+                self._radius_a,
+                self._half_a,
+                b,
+                matmul3(rb, self._rot_b),
+                self._size,
+                self._features,
+            )
+        if self._first == _CAPSULE:
+            return capsule_capsule(
+                a,
+                matvec(ra, self._rot_a[:, 2]),
+                self._radius_a,
+                self._half_a,
+                b,
+                matvec(rb, self._rot_b[:, 2]),
+                self._radius_b,
+                self._half,
+                self._margin,
+            )
+        if self._first == _CYLINDER:
+            return cylinder_cylinder(
+                a,
+                matmul3(ra, self._rot_a),
+                self._radius_a,
+                self._half_a,
+                b,
+                self._radius_b,
+                self._half,
+            )
+        if self._second == _CYLINDER:
+            return sphere_cylinder(
+                a, self._radius_a, b, matmul3(rb, self._rot_b), self._radius_b, self._half
+            )
+        if self._second == _ELLIPSOID:
+            return sphere_ellipsoid(a, self._radius_a, b, matmul3(rb, self._rot_b), self._size)
         if self._second == _BOX:
-            return self._sphere_box(a, b, matmul3(rb, self._rot_b))
+            return sphere_box(a, self._radius_a, b, matmul3(rb, self._rot_b), self._size)
         axis = matvec(rb, self._rot_b[:, 2])
         if self._second == _CAPSULE:
             along = ((a - b) * axis).sum(-1, keepdim=True)
@@ -176,25 +278,5 @@ class PrimitivePair:
         fallback = torch.where(norm >= 1e-15, perpendicular / norm.clamp_min(1e-15), fallback)
         normal = torch.where(length > 1e-15, (b - a) / length.clamp_min(1e-15), fallback)
         gap = length - self._radius_a - self._radius_b
-        point = a + normal * (self._radius_a + 0.5 * gap)
-        return Manifold(gap, point[:, None], normal[:, None])
-
-    def _sphere_box(self, a: Tensor, b: Tensor, rotation: Tensor) -> Manifold:
-        center = matvec(rotation.transpose(-2, -1), a - b)
-        delta = torch.minimum(torch.maximum(center, -self._size), self._size) - center
-        length = _length(delta)
-        # Embedded centers resolve against the nearest face; break ties by axis.
-        clearance = self._size - center.abs()
-        x, y, z = clearance.unbind(-1)
-        use_x = (x <= y) & (x <= z)
-        use_y = ~use_x & (y <= z)
-        mask = torch.stack((use_x, use_y, ~(use_x | use_y)), -1).to(center.dtype)
-        inward = torch.where(center > 0, -mask, mask)
-        inside = length <= 1e-15
-        local = torch.where(inside, inward, delta / length.clamp_min(1e-15))
-        normal = matvec(rotation, local)
-        gap = (
-            torch.where(inside, -(clearance * mask).sum(-1, keepdim=True), length) - self._radius_a
-        )
         point = a + normal * (self._radius_a + 0.5 * gap)
         return Manifold(gap, point[:, None], normal[:, None])

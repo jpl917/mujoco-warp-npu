@@ -150,7 +150,7 @@ class ContactTest(unittest.TestCase):
                 )
 
     def test_reject_unknown_and_ignore_filtered(self) -> None:
-        m = _scene('type="box" size=".1 .1 .1"', 'type="box" size=".1 .1 .1"')
+        m = _scene('type="cylinder" size=".1 .1"', 'type="cylinder" size=".1 .1"')
         with self.assertRaisesRegex(NotImplementedError, "Unsupported collision pair"):
             ContactSolver(m, _DEVICE, _DTYPE, iterations=1)
         m.geom_contype[:] = 0

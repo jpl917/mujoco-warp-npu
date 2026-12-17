@@ -1,8 +1,6 @@
-"""Batched joint forces following MJWarp's passive and forward actuation stages.
-
-All joint addressing, limit masks and transmission coefficients are compiled on
-the host once. Evaluation uses only device tensors with a leading world axis.
-"""
+# Adapted from MuJoCo Warp passive.py and forward.py, Copyright 2025 The Newton Developers.
+# SPDX-License-Identifier: Apache-2.0
+"""Batched passive, actuator and tendon forces with analytic velocity derivatives."""
 
 from __future__ import annotations
 
@@ -10,6 +8,12 @@ import mujoco
 import numpy as np
 import torch
 from torch import Tensor
+
+from .activation import Activation, Bounds, MuscleCurve
+from .dynamics import Kinematics
+from .fluid import InertiaBoxFluid
+from .math3d import cross, matvec
+from .transmission import Transmission, tendon_moment
 
 
 def _disabled(model: mujoco.MjModel, flag: str) -> bool:
@@ -19,151 +23,249 @@ def _disabled(model: mujoco.MjModel, flag: str) -> bool:
 
 
 def _validate(model: mujoco.MjModel) -> None:
-    if model.ntendon or model.nflex:
-        raise NotImplementedError("Tendon and flex forces are unsupported")
-    if model.opt.density or model.opt.viscosity:
-        raise NotImplementedError("Fluid forces are unsupported")
-    if np.any(model.body_gravcomp):
-        raise NotImplementedError("Body gravity compensation is unsupported")
-
-    scalar = np.isin(model.jnt_type, [mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE])
-    if np.any(model.jnt_stiffness[~scalar]):
-        raise NotImplementedError("Ball and free joint springs are unsupported")
+    if model.nflex:
+        raise NotImplementedError("Flex forces are unsupported")
     if np.any(model.actuator_plugin >= 0):
         raise NotImplementedError("Actuator plugins are unsupported")
-    if np.any(model.actuator_dyntype != mujoco.mjtDyn.mjDYN_NONE):
-        raise NotImplementedError("Stateful actuators are unsupported")
     if np.any(getattr(model, "actuator_delay", 0)):
         raise NotImplementedError("Actuator delay is unsupported")
-
-    trn = mujoco.mjtTrn
-    if not np.all(np.isin(model.actuator_trntype, [trn.mjTRN_JOINT, trn.mjTRN_JOINTINPARENT])):
-        raise NotImplementedError("Only joint transmissions are supported")
-    if not np.all(scalar[model.actuator_trnid[:, 0]]):
-        raise NotImplementedError("Actuators must target hinge or slide joints")
-    gain = mujoco.mjtGain
-    bias = mujoco.mjtBias
-    if not np.all(np.isin(model.actuator_gaintype, [gain.mjGAIN_FIXED, gain.mjGAIN_AFFINE])):
-        raise NotImplementedError("Only fixed and affine actuator gains are supported")
-    if not np.all(np.isin(model.actuator_biastype, [bias.mjBIAS_NONE, bias.mjBIAS_AFFINE])):
-        raise NotImplementedError("Only zero and affine actuator biases are supported")
-
-
-class _Bounds:
-    """Compile mixed limited/unlimited coordinates into broadcastable intervals."""
-
-    def __init__(
-        self,
-        limited: np.ndarray,
-        ranges: np.ndarray,
-        device: torch.device,
-        dtype: torch.dtype,
-    ) -> None:
-        self._active = bool(np.any(limited))
-        if self._active:
-            lower = np.where(limited, ranges[:, 0], -np.inf)
-            upper = np.where(limited, ranges[:, 1], np.inf)
-            self._lower = torch.tensor(lower, device=device, dtype=dtype)
-            self._upper = torch.tensor(upper, device=device, dtype=dtype)
-
-    def apply(self, value: Tensor) -> Tensor:
-        if not self._active:
-            return value
-        return torch.minimum(torch.maximum(value, self._lower), self._upper)
+    if (
+        np.any(model.actuator_dyntype == mujoco.mjtDyn.mjDYN_USER)
+        or np.any(model.actuator_gaintype == mujoco.mjtGain.mjGAIN_USER)
+        or np.any(model.actuator_biastype == mujoco.mjtBias.mjBIAS_USER)
+    ):
+        raise NotImplementedError("User actuator callbacks are unsupported")
 
 
 class _Actuators:
-    """Stateless joint motors, servos and general affine actuators."""
+    """Compile stateless and dynamic transmissions, drive curves and force caps."""
 
-    def __init__(self, m: mujoco.MjModel, device: torch.device, dtype: torch.dtype) -> None:
-        joints = m.actuator_trnid[:, 0]
-        dofs = m.jnt_dofadr[joints]
-        self._qpos = torch.tensor(m.jnt_qposadr[joints], device=device, dtype=torch.long)
-        self._qvel = torch.tensor(dofs, device=device, dtype=torch.long)
-        self._gear = torch.tensor(m.actuator_gear[:, 0], device=device, dtype=dtype)
+    def __init__(
+        self, m: mujoco.MjModel, tr: Transmission, device: torch.device, dtype: torch.dtype
+    ):
+        def tensor(x: np.ndarray) -> Tensor:
+            return torch.tensor(x, device=device, dtype=dtype)
 
-        # Multiple drives can target a single DOF. A dense reduction avoids
-        # non-deterministic scatter-add and low-precision matrix products.
-        moment = np.zeros((m.nu, m.nv))
-        moment[np.arange(m.nu), dofs] = m.actuator_gear[:, 0]
-        self._moment = torch.tensor(moment, device=device, dtype=dtype)
-
+        self.tr = tr
         gain = m.actuator_gainprm[:, :3].copy()
         bias = m.actuator_biasprm[:, :3].copy()
         gain[m.actuator_gaintype == mujoco.mjtGain.mjGAIN_FIXED, 1:] = 0
-        bias[m.actuator_biastype == mujoco.mjtBias.mjBIAS_NONE] = 0
-        for i, group in enumerate(m.actuator_group):
-            if 0 <= group < 31 and m.opt.disableactuator & (1 << int(group)):
-                gain[i] = bias[i] = 0
-
-        self._gain = torch.tensor(gain.T.copy(), device=device, dtype=dtype).unbind()
-        self._bias = torch.tensor(bias.T.copy(), device=device, dtype=dtype).unbind()
-        self._use_gain_terms = bool(np.any(gain[:, 1:]))
-        self._use_bias = bool(np.any(bias))
+        # Muscle bias parameters include peak force in slot 2. Only affine
+        # actuators interpret this slot as a velocity coefficient.
+        bias[m.actuator_biastype != mujoco.mjtBias.mjBIAS_AFFINE] = 0
+        disabled = np.array(
+            [
+                0 <= group < 31 and bool(m.opt.disableactuator & (1 << int(group)))
+                for group in m.actuator_group
+            ],
+            dtype=bool,
+        )
+        gain[disabled] = bias[disabled] = 0
+        self.activation = Activation(m, disabled, device, dtype) if m.na else None
+        self._gain = tensor(gain.T.copy()).unbind()
+        self._bias = tensor(bias.T.copy()).unbind()
+        mg = (m.actuator_gaintype == mujoco.mjtGain.mjGAIN_MUSCLE) & ~disabled
+        mb = (m.actuator_biastype == mujoco.mjtBias.mjBIAS_MUSCLE) & ~disabled
+        self._muscle_gain = (
+            MuscleCurve(m, m.actuator_gainprm, mg, device, dtype) if np.any(mg) else None
+        )
+        self._muscle_bias = (
+            MuscleCurve(m, m.actuator_biasprm, mb, device, dtype) if np.any(mb) else None
+        )
+        self._servo = bool(np.any(gain[:, 1:]) or np.any(bias) or np.any(mg) or np.any(mb))
         ctrl_limited = m.actuator_ctrllimited.astype(bool)
         if _disabled(m, "CLAMPCTRL"):
             ctrl_limited.fill(False)
-        self._ctrl = _Bounds(ctrl_limited, m.actuator_ctrlrange, device, dtype)
-        self._force = _Bounds(m.actuator_forcelimited, m.actuator_forcerange, device, dtype)
-        self._joint = _Bounds(
+        self._ctrl = Bounds(ctrl_limited, m.actuator_ctrlrange, device, dtype)
+        self._force = Bounds(m.actuator_forcelimited, m.actuator_forcerange, device, dtype)
+        self._tendon = Bounds(m.tendon_actfrclimited, m.tendon_actfrcrange, device, dtype)
+        if self._tendon.active:
+            self._groups = tensor(tr.tendon_drives)
+        self.joint = Bounds(
             m.jnt_actfrclimited[m.dof_jntid], m.jnt_actfrcrange[m.dof_jntid], device, dtype
         )
 
-    def compute(self, qpos: Tensor, qvel: Tensor, ctrl: Tensor) -> tuple[Tensor, Tensor]:
-        """Clamp controls, evaluate in transmission space, then clamp joint totals."""
-        control = self._ctrl.apply(ctrl)
+    def evaluate(
+        self,
+        qpos: Tensor,
+        qvel: Tensor,
+        ctrl: Tensor,
+        act: Tensor,
+        kin: Kinematics | None,
+        *,
+        derivative: bool = False,
+    ) -> tuple[Tensor, Tensor, Tensor]:
+        """Return local force or its velocity slope, moment matrix and activation rate."""
+        drive = self._ctrl.apply(ctrl)
+        rate = act
+        if self.activation is not None:
+            drive, rate = self.activation.evaluate(drive, act)
+        length, moment = self.tr.actuators(qpos, kin, need_length=self._servo)
         gain, kp, kv = self._gain
-        if not self._use_gain_terms and not self._use_bias:
-            force = gain * control
-        else:
-            length = self._gear * qpos.index_select(1, self._qpos)
-            velocity = self._gear * qvel.index_select(1, self._qvel)
-            if self._use_gain_terms:
-                gain = gain + kp * length + kv * velocity
-            force = gain * control
-            if self._use_bias:
-                offset, bp, bv = self._bias
-                force = force + (offset + bp * length + bv * velocity)
+        bias, bp, bv = self._bias
+        if self._servo:
+            velocity = matvec(moment, qvel)
+            gain = gain + kp * length + kv * velocity
+            bias = bias + bp * length + bv * velocity
+            if self._muscle_gain:
+                curve = self._muscle_gain
+                value, slope = curve.gain(length, velocity)
+                gain = torch.where(curve.selected, value, gain)
+                kv = torch.where(curve.selected, slope, kv)
+            if self._muscle_bias:
+                curve = self._muscle_bias
+                bias = torch.where(curve.selected, curve.bias(length), bias)
+        force = gain * drive + bias
+
+        # Tendon caps scale all contributing actuator forces proportionally.
+        # MuJoCo applies them before individual actuator force limits.
+        if self._tendon.active:
+            total = matvec(self._groups, force)
+            excess = self._tendon.apply(total) - total
+            scale = torch.where(total != 0, excess / torch.where(total != 0, total, 1.0), 0.0)
+            force = force * (1 + matvec(self._groups.T, scale))
         force = self._force.apply(force)
-        total = (force.unsqueeze(-1) * self._moment).sum(dim=1)
-        return self._joint.apply(total), force
+        if derivative:
+            u = self.activation.derivative_input(ctrl, drive) if self.activation else ctrl
+            slope = kv * u + bv
+            if self._force.active:
+                inside = (force > self._force.lower) & (force < self._force.upper)
+                slope = torch.where(inside, slope, 0.0)
+            return slope, moment, rate
+        return force, moment, rate
 
 
 class Forces:
-    """Compile the passive and actuator parameters of one model for many worlds.
+    """Compile passive, transmission and activation parameters for many worlds.
 
-    The public damping vector is the physical joint damping used by the Euler
-    integrator. Actuator velocity feedback does not contribute to that vector.
+    The Euler integrator uses only physical joint damping in its implicit
+    correction. Implicit integrators additionally use velocity_derivative().
     """
 
     def __init__(self, m: mujoco.MjModel, device: torch.device, dtype: torch.dtype) -> None:
         _validate(m)
-        damping = m.dof_damping.copy()
-        stiffness = m.jnt_stiffness[m.dof_jntid]
-        if _disabled(m, "PASSIVE") or _disabled(m, "DAMPER"):
-            damping.fill(0)
-        if _disabled(m, "PASSIVE") or _disabled(m, "SPRING"):
-            stiffness.fill(0)
-        self.damping = torch.tensor(damping, device=device, dtype=dtype)
+        self.tr = Transmission(m, device, dtype)
+
+        def tensor(value: np.ndarray) -> Tensor:
+            return torch.tensor(value, device=device, dtype=dtype)
+
+        damp = not (_disabled(m, "PASSIVE") or _disabled(m, "DAMPER"))
+        spring = not (_disabled(m, "PASSIVE") or _disabled(m, "SPRING"))
+        damping = m.dof_damping * damp
+        stiffness = m.jnt_stiffness[m.dof_jntid] * spring
+        self.damping = tensor(damping)
         self._spring = bool(np.any(stiffness))
         if self._spring:
-            # Quaternion DOFs have zero stiffness. Their placeholder position
-            # indices keep the calculation dense even when nq differs from nv.
-            indices = m.jnt_qposadr[m.dof_jntid]
-            self._indices = torch.tensor(indices, device=device, dtype=torch.long)
-            self._reference = torch.tensor(m.qpos_spring[indices], device=device, dtype=dtype)
-            self._stiffness = torch.tensor(stiffness, device=device, dtype=dtype)
+            self._stiffness = tensor(stiffness)
+        derivative = -np.diag(damping)
+        if self.tr.has_tendons:
+            self._lower, self._upper = tensor(m.tendon_lengthspring.T.copy()).unbind()
+            self._kt = tensor(m.tendon_stiffness * spring)
+            self._bt = tensor(m.tendon_damping * damp)
+            if not self.tr.has_spatial:
+                jac = tendon_moment(m)
+                derivative -= jac.T @ ((m.tendon_damping * damp)[:, None] * jac)
+        self._passive_derivative = tensor(derivative)
+        self._fluid = (
+            InertiaBoxFluid(m, device, dtype)
+            if (m.opt.density > 0 or m.opt.viscosity > 0) and (spring or damp)
+            else None
+        )
+        self._gravcomp = bool(
+            np.any(m.body_gravcomp) and not _disabled(m, "GRAVITY") and (spring or damp)
+        )
+        if self._gravcomp:
+            self._offset = tensor(m.body_ipos)
+            self._lift = tensor(-(m.body_mass * m.body_gravcomp)[:, None] * m.opt.gravity)
+            self._act_gravity = tensor(m.jnt_actgravcomp[m.dof_jntid])
         self._actuators = (
-            _Actuators(m, device, dtype) if m.nu and not _disabled(m, "ACTUATION") else None
+            _Actuators(m, self.tr, device, dtype)
+            if m.nu and not _disabled(m, "ACTUATION")
+            else None
+        )
+        self._na = m.na
+
+    def _extension(self, length: Tensor) -> Tensor:
+        return length - torch.minimum(torch.maximum(length, self._lower), self._upper)
+
+    def potential(self, qpos: Tensor, kin: Kinematics | None = None) -> Tensor:
+        """Elastic energy including tendon slack intervals, one value per world."""
+        energy = qpos.new_zeros((qpos.shape[0],))
+        if self._spring:
+            energy = (self._stiffness * self.tr.coordinates(qpos, spring=True).square()).sum(-1)
+        if self.tr.has_tendons:
+            length, _ = self.tr.tendon_kinematics(qpos, kin)
+            energy = energy + (self._kt * self._extension(length).square()).sum(-1)
+        return 0.5 * energy
+
+    def measure(
+        self, qpos: Tensor, qvel: Tensor, kin: Kinematics | None = None
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        """Return lengths and velocities for the actuators, followed by the tendons."""
+        length, moment = self.tr.actuators(qpos, kin)
+        ten_length, jac = self.tr.tendon_kinematics(qpos, kin)
+        return (
+            length,
+            matvec(moment, qvel),
+            ten_length,
+            matvec(jac, qvel),
         )
 
-    def compute(self, qpos: Tensor, qvel: Tensor, ctrl: Tensor) -> tuple[Tensor, Tensor, Tensor]:
-        """Return passive [B,nv], transmitted [B,nv] and local [B,nu] forces."""
+    def evaluate(
+        self, qpos: Tensor, qvel: Tensor, ctrl: Tensor, act: Tensor, kin: Kinematics | None
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        """Return passive, joint actuation, local actuator force and activation rate."""
         passive = -self.damping * qvel
+        if self._fluid is not None:
+            passive = passive + self._fluid.evaluate(kin, qvel)
         if self._spring:
-            displacement = qpos.index_select(1, self._indices) - self._reference
-            passive = passive - self._stiffness * displacement
+            passive = passive - self._stiffness * self.tr.coordinates(qpos, spring=True)
+        if self.tr.has_tendons:
+            length, jac = self.tr.tendon_kinematics(qpos, kin)
+            force = -self._kt * self._extension(length) - self._bt * matvec(jac, qvel)
+            passive = passive + matvec(jac.transpose(-1, -2), force)
+        extra = None
+        if self._gravcomp:
+            if kin is None:
+                raise ValueError("Gravity compensation requires kinematics in evaluate()")
+            offset = matvec(kin.xmat, self._offset)
+            lift = matvec(kin.jacp.transpose(-1, -2), self._lift)
+            torque = matvec(kin.jacr.transpose(-1, -2), cross(offset, self._lift))
+            gravity = (lift + torque).sum(dim=1)
+            extra = gravity * self._act_gravity
+            passive = passive + gravity - extra
         if self._actuators is None:
-            return passive, torch.zeros_like(qvel), torch.zeros_like(ctrl)
-        transmitted, local = self._actuators.compute(qpos, qvel, ctrl)
-        return passive, transmitted, local
+            return passive, torch.zeros_like(qvel), torch.zeros_like(ctrl), torch.zeros_like(act)
+        local, moment, rate = self._actuators.evaluate(qpos, qvel, ctrl, act, kin)
+        transmitted = matvec(moment.transpose(-1, -2), local)
+        if extra is not None:
+            transmitted = transmitted + extra
+        return passive, self._actuators.joint.apply(transmitted), local, rate
+
+    def advance(self, act: Tensor, act_dot: Tensor, dt: float) -> Tensor:
+        """Advance and clamp actuator states without modifying the input."""
+        if self._actuators is None or self._actuators.activation is None:
+            return act
+        return self._actuators.activation.advance(act, act_dot, dt)
+
+    def velocity_derivative(
+        self, qpos: Tensor, qvel: Tensor, ctrl: Tensor, act: Tensor, kin: Kinematics | None = None
+    ) -> Tensor:
+        """Return d(passive + actuation)/d(qvel) following MuJoCo's implicit solve."""
+        result = self._passive_derivative.expand(qpos.shape[0], -1, -1)
+        if self.tr.has_spatial:
+            _, jac = self.tr.tendon_kinematics(qpos, kin)
+            result = result - torch.bmm(jac.transpose(1, 2), self._bt[:, None] * jac)
+        if self._fluid is not None:
+            result = result + self._fluid.evaluate(kin, qvel, derivative=True)
+        if self._actuators is not None:
+            slope, moment, _ = self._actuators.evaluate(qpos, qvel, ctrl, act, kin, derivative=True)
+            jac = moment.expand(qpos.shape[0], -1, -1)
+            result = result + torch.bmm(jac.transpose(1, 2), slope.unsqueeze(-1) * jac)
+        return result
+
+    def compute(self, qpos: Tensor, qvel: Tensor, ctrl: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+        """Compatibility entry point for stateless models without gravity compensation."""
+        if self._na:
+            raise ValueError("Stateful models require act in evaluate()")
+        return self.evaluate(qpos, qvel, ctrl, ctrl[:, :0], None)[:3]

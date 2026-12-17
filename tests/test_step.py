@@ -96,8 +96,8 @@ class StepTest(unittest.TestCase):
             sim.step(m, sim.make_data(sim.put_model(load("slide"), device=DEVICE)))
         with self.assertRaises(ValueError):
             sim.put_model(host, device="cuda:0")
-        host.opt.integrator = mujoco.mjtIntegrator.mjINT_RK4
-        with self.assertRaisesRegex(NotImplementedError, "Euler"):
+        host.opt.solver = mujoco.mjtSolver.mjSOL_PGS
+        with self.assertRaisesRegex(NotImplementedError, "Newton"):
             sim.put_model(host, device=DEVICE)
 
     def test_spd_many_rhs(self) -> None:

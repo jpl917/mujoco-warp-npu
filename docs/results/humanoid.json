@@ -1,0 +1,27 @@
+{
+  "device": "npu:0",
+  "steps": 16,
+  "nv": 27,
+  "nu": 21,
+  "reference": "MuJoCo CPU 3.5.0",
+  "worlds": [
+    {
+      "keyframe": -1,
+      "contacts_cpu": 8,
+      "max_abs_qpos": 9.570643497852638e-08,
+      "max_abs_qvel": 3.126515577323019e-06
+    },
+    {
+      "keyframe": 0,
+      "contacts_cpu": 6,
+      "max_abs_qpos": 6.838790819196916e-07,
+      "max_abs_qvel": 1.4042061790231486e-05
+    },
+    {
+      "keyframe": 1,
+      "contacts_cpu": 3,
+      "max_abs_qpos": 6.806238966872158e-07,
+      "max_abs_qvel": 5.477790658847681e-06
+    }
+  ]
+}

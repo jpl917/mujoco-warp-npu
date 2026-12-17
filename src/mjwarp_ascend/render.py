@@ -9,7 +9,7 @@ topology: stream one geom at a time to avoid a worlds × pixels × geoms buffer.
 
 from __future__ import annotations
 
-import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import mujoco
@@ -17,103 +17,31 @@ import numpy as np
 import torch
 from torch import Tensor
 
+from .camera import CameraPose, camera_rays
 from .math3d import matmul3, matvec, quat_matrix
 from .model import Data, resolve_device
+from .ray import MISS as _MISS
+from .ray import TriangleMesh, intersector
 
-_MISS = 1.0e20
-_EPS = 1.0e-8
 _MAX_BATCH_PIXELS = 262144
 
 
 @dataclass(frozen=True, eq=False)
 class Frame:
-    """RGB bytes (B,H,W,3), axial depth and geom indices (B,H,W)."""
+    """RGB, axial depth and geom indices. Camera lists add an axis after B."""
 
     rgb: Tensor
     depth: Tensor
     geom_id: Tensor
 
 
-def _dot(a: Tensor, b: Tensor) -> Tensor:
-    return (a * b).sum(-1)
-
-
-def _roots(origin: Tensor, direction: Tensor, radius: Tensor) -> tuple[Tensor, Tensor]:
-    """Intersect an infinite cylinder (xy) or sphere (xyz) with a ray."""
-    a = _dot(direction, direction)
-    b = _dot(origin, direction)
-    c = _dot(origin, origin) - radius.square()
-    discriminant = b.square() - a * c
-    valid = (a > _EPS**2) & (discriminant >= 0)
-    delta = discriminant.clamp_min(0).sqrt()
-    denom = a.clamp_min(_EPS**2)
-    return (
-        torch.where(valid, (-b - delta) / denom, _MISS),
-        torch.where(valid, (-b + delta) / denom, _MISS),
-    )
-
-
-def _sphere(o: Tensor, d: Tensor, size: Tensor) -> tuple[Tensor, Tensor]:
-    near, far = _roots(o, d, size[0])
-    t = torch.where(near >= 0, near, far)
-    return t, (o + t[..., None] * d) / size[0]
-
-
-def _capsule(o: Tensor, d: Tensor, size: Tensor) -> tuple[Tensor, Tensor]:
-    radius, half = size[0], size[1]
-    best = torch.full_like(d[..., 0], _MISS)
-    # Check both roots for rays starting inside or crossing a cap's inner half.
-    for t in _roots(o[..., :2], d[..., :2], radius):
-        z = o[..., 2] + t * d[..., 2]
-        best = torch.where((t >= 0) & (t < best) & (z.abs() <= half), t, best)
-    for sign in (-1, 1):
-        cap = torch.cat((o[..., :2], o[..., 2:] - sign * half), -1)
-        for t in _roots(cap, d, radius):
-            z = cap[..., 2] + t * d[..., 2]
-            best = torch.where((t >= 0) & (t < best) & (sign * z >= 0), t, best)
-    point = o + best[..., None] * d
-    z = point[..., 2:]
-    normal = torch.cat((point[..., :2], z - z.clamp(-half, half)), -1) / radius
-    return best, normal
-
-
-def _box(o: Tensor, d: Tensor, size: Tensor) -> tuple[Tensor, Tensor]:
-    parallel = d.abs() < _EPS
-    safe = torch.where(parallel, 1.0, d)
-    a, b = (-size - o) / safe, (size - o) / safe
-    low = torch.where(parallel, -_MISS, torch.minimum(a, b)).amax(-1)
-    high = torch.where(parallel, _MISS, torch.maximum(a, b)).amin(-1)
-    outside = (parallel & (o.abs() > size)).any(-1)
-    t = torch.where(low >= 0, low, high)
-    t = torch.where(outside | (low > high), _MISS, t)
-    hit = (o + t[..., None] * d) / size
-    face = hit.abs() == hit.abs().amax(-1, keepdim=True)
-    return t, hit.sign() * face
-
-
-def _plane(o: Tensor, d: Tensor, size: Tensor) -> tuple[Tensor, Tensor]:
-    t = -o[..., 2] / d[..., 2].clamp_max(-_EPS)
-    xy = o[..., :2] + t[..., None] * d[..., :2]
-    within = ((size[:2] <= 0) | (xy.abs() <= size[:2])).all(-1)
-    normal = torch.cat((torch.zeros_like(d[..., :2]), torch.ones_like(d[..., 2:])), -1)
-    return torch.where(within & (d[..., 2] < -_EPS), t, _MISS), normal
-
-
-_INTERSECT = {
-    int(mujoco.mjtGeom.mjGEOM_SPHERE): _sphere,
-    int(mujoco.mjtGeom.mjGEOM_BOX): _box,
-    int(mujoco.mjtGeom.mjGEOM_CAPSULE): _capsule,
-    int(mujoco.mjtGeom.mjGEOM_PLANE): _plane,
-}
-
-
 class Camera:
-    """Compile a named fixed-mode pinhole camera attached to a MuJoCo body."""
+    """Compile one named camera or a sequence of equal-resolution views."""
 
     def __init__(
         self,
         mjm: mujoco.MjModel,
-        camera: str,
+        camera: str | Sequence[str],
         width: int,
         height: int,
         *,
@@ -122,17 +50,16 @@ class Camera:
     ):
         if type(width) is not int or type(height) is not int or min(width, height) < 1:
             raise ValueError("width and height must be positive integers")
-        cid = mujoco.mj_name2id(mjm, mujoco.mjtObj.mjOBJ_CAMERA, camera)
-        if cid < 0:
-            raise ValueError(f"unknown camera {camera!r}")
-        if mjm.cam_mode[cid] != mujoco.mjtCamLight.mjCAMLIGHT_FIXED:
-            raise NotImplementedError("only fixed camera attachment is supported")
-        if mjm.cam_sensorsize[cid].any() or any(
-            getattr(mjm, field)[cid]
-            for field in ("cam_orthographic", "cam_projection")
-            if hasattr(mjm, field)
-        ):
-            raise NotImplementedError("only perspective cameras defined by fovy are supported")
+        names = [camera] if isinstance(camera, str) else list(camera)
+        self._single = isinstance(camera, str)
+        if not names:
+            raise ValueError("camera sequence must contain at least one name")
+        ids = []
+        for name in names:
+            cid = mujoco.mj_name2id(mjm, mujoco.mjtObj.mjOBJ_CAMERA, name)
+            if cid < 0:
+                raise ValueError(f"unknown camera {name!r}")
+            ids.append(cid)
 
         self._device = resolve_device(device, dtype)
         self._dtype = dtype
@@ -140,18 +67,21 @@ class Camera:
         def tensor(value: np.ndarray) -> Tensor:
             return torch.tensor(value, device=self._device, dtype=dtype)
 
-        self._body = int(mjm.cam_bodyid[cid])
         self._nbody = mjm.nbody
-        self._eye = tensor(mjm.cam_pos[cid])
-        self._axes = quat_matrix(tensor(mjm.cam_quat[cid]))
+        self._poses = [CameraPose(mjm, cid, self._device, dtype) for cid in ids]
         self._near = float(mjm.vis.map.znear * mjm.stat.extent)
-        self._chunk = max(1, _MAX_BATCH_PIXELS // (width * height))
-        scale = 2.0 * math.tan(math.radians(mjm.cam_fovy[cid]) / 2.0) / height
-        y, x = np.indices((height, width), dtype=np.float64)
-        x = (x + 0.5 - 0.5 * width) * scale
-        y = (0.5 * height - y - 0.5) * scale
-        self._rays = tensor(np.stack((x, y, -np.ones_like(x)), -1))
+        self._chunk = max(1, _MAX_BATCH_PIXELS // (width * height * len(ids)))
+        rays = [camera_rays(mjm, cid, width, height) for cid in ids]
+        self._rays = tensor(np.stack([r for r, _ in rays]))
+        self._offsets = None
+        if any(offset is not None for _, offset in rays):
+            self._offsets = tensor(
+                np.stack(
+                    [offset if offset is not None else np.zeros_like(ray) for ray, offset in rays]
+                )
+            )
         self._geoms = []
+        meshes: dict[int, TriangleMesh] = {}
         for i in range(mjm.ngeom):
             color = mjm.geom_rgba[i]
             mat = int(mjm.geom_matid[i])
@@ -159,10 +89,8 @@ class Camera:
                 color = mjm.mat_rgba[mat]
             if color[3] == 0:
                 continue
-            kind = int(mjm.geom_type[i])
-            if kind not in _INTERSECT:
-                raise NotImplementedError(f"geom {i} has unsupported rendering type {kind}")
-            self._geoms.append((i, int(mjm.geom_bodyid[i]), _INTERSECT[kind], tensor(color[:3])))
+            query = intersector(mjm, i, self._device, dtype, meshes)
+            self._geoms.append((i, int(mjm.geom_bodyid[i]), query, tensor(color[:3])))
         self._pos = tensor(mjm.geom_pos)
         self._rot = quat_matrix(tensor(mjm.geom_quat))
         self._size = tensor(mjm.geom_size)
@@ -172,24 +100,33 @@ class Camera:
         depth = xpos.new_full(ray_shape, _MISS)
         rgb = xpos.new_zeros((*ray_shape, 3))
         ids = torch.full(ray_shape, -1, device=xpos.device, dtype=torch.int32)
-        eye = xpos[:, self._body] + matvec(xmat[:, self._body], self._eye)
-        axes = matmul3(xmat[:, self._body], self._axes)
+        poses = [view.compute(xpos, xmat) for view in self._poses]
+        eye = torch.stack([p for p, _ in poses], 1)
+        axes = torch.stack([r for _, r in poses], 1)
         for i, body, intersect, color in self._geoms:
             center = xpos[:, body] + matvec(xmat[:, body], self._pos[i])
             local = matmul3(xmat[:, body], self._rot[i]).transpose(-1, -2)
-            rotation = matmul3(local, axes)
-            direction = matvec(rotation[:, None, None], self._rays)
-            origin = matvec(local, eye - center)[:, None, None] + direction * self._near
+            rotation = matmul3(local[:, None], axes)
+            direction = matvec(rotation[:, :, None, None], self._rays)
+            origin = (
+                matvec(local[:, None], eye - center[:, None])[:, :, None, None]
+                + direction * self._near
+            )
+            if self._offsets is not None:
+                origin = origin + matvec(rotation[:, :, None, None], self._offsets)
             t, normal = intersect(origin, direction, self._size[i])
             hit = (t >= 0) & (t < _MISS) & (t <= depth)
             depth = torch.where(hit, t, depth)
             ids = torch.where(hit, i, ids)
             # Fixed headlight pointing along camera -Z with weak ambient light.
-            cosine = _dot(normal, rotation[:, None, None, :, 2]).clamp(0, 1)
+            cosine = (normal * rotation[:, :, None, None, :, 2]).sum(-1).clamp(0, 1)
             shaded = color * (0.2 + 0.8 * cosine[..., None])
             rgb = torch.where(hit[..., None], shaded, rgb)
         depth = torch.where(ids >= 0, depth + self._near, 0.0)
-        return Frame((rgb.clamp(0, 1) * 255).round().to(torch.uint8), depth, ids)
+        rgb = (rgb.clamp(0, 1) * 255).round().to(torch.uint8)
+        if self._single:
+            return Frame(rgb[:, 0], depth[:, 0], ids[:, 0])
+        return Frame(rgb, depth, ids)
 
     @torch.no_grad()
     def render(self, d: Data) -> Frame:

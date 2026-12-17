@@ -46,6 +46,13 @@ _MODELS = {
     """,
 }
 
+for _name, _integrator in (("arm_rk4", "RK4"), ("arm_implicitfast", "implicitfast")):
+    _MODELS[_name] = _MODELS["driven_arm"].replace(
+        "<option ", f'<option integrator="{_integrator}" '
+    )
+_MODELS["elliptic_sphere"] = _MODELS["sliding_sphere"].replace("pyramidal", "elliptic")
+_MODELS["cg_sphere"] = _MODELS["sliding_sphere"].replace("Newton", "CG")
+
 # Single precision. Acceleration is more sensitive to penetration errors than
 # the integrated state, particularly when a friction pyramid changes active set.
 _TOLERANCE = {"qpos": 2e-5, "qvel": 1e-4, "qacc": 1e-2}
@@ -57,7 +64,7 @@ def _inputs(name: str, model: mujoco.MjModel) -> dict[str, np.ndarray]:
     pos = np.tile(model.qpos0.astype(np.float32), (_WORLDS, 1))
     vel = np.zeros((_WORLDS, model.nv), np.float32)
     values = {"qpos": pos, "qvel": vel}
-    if name == "driven_arm":
+    if model.nu:
         pos[:, 0] = [-0.5, -0.1, 0.1, 0.45]
         vel[:, 0] = [-0.2, 0.65, -0.4, 0.05]
         values["ctrl"] = np.array([[0.2, -0.4], [-0.8, 0.1], [0.6, 0.15], [-0.1, 0.5]], np.float32)

@@ -1,0 +1,48 @@
+{
+  "settings": {
+    "scene": "both",
+    "device": "npu:0",
+    "graph": false,
+    "worlds": 1024,
+    "warmup": 5,
+    "steps": 512
+  },
+  "torch": "2.6.0+cpu",
+  "mujoco": "3.5.0",
+  "cases": [
+    {
+      "model": "arm",
+      "seconds": 5.039161243941635,
+      "world_steps_per_second": 104042.71159815113,
+      "mean_batch_ms": 9.842111804573506,
+      "reference_worlds": [
+        0,
+        512,
+        1023
+      ],
+      "final_state_max_abs_error": {
+        "qpos": 3.372494806752613e-07,
+        "qvel": 2.9509970547181297e-06
+      },
+      "passed": true
+    },
+    {
+      "model": "slide",
+      "seconds": 17.619047357933596,
+      "world_steps_per_second": 29756.88692748311,
+      "mean_batch_ms": 34.412201870964054,
+      "reference_worlds": [
+        0,
+        512,
+        1023
+      ],
+      "final_state_max_abs_error": {
+        "qpos": 2.388051451723827e-08,
+        "qvel": 5.838471100066135e-07
+      },
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "chip": "Ascend910B3"
+}

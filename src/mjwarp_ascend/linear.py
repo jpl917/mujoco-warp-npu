@@ -15,6 +15,15 @@ def solve_spd(matrix: Tensor, rhs: Tensor) -> Tensor:
     Nonpositive pivots indicate singular dynamics and propagate NaN to the
     affected worlds, detectable by Data.invalid(), without biasing healthy ones.
     """
+    return _eliminate(matrix, rhs, symmetric=True)
+
+
+def solve_implicit(matrix: Tensor, rhs: Tensor) -> Tensor:
+    """No-pivot LU for the generally nonsymmetric implicit velocity system."""
+    return _eliminate(matrix, rhs, symmetric=False)
+
+
+def _eliminate(matrix: Tensor, rhs: Tensor, symmetric: bool) -> Tensor:
     n = matrix.shape[-1]
     if matrix.ndim != 3 or matrix.shape[-2] != n or n < 1:
         raise ValueError("expected a nonempty batch of square matrices")
@@ -27,7 +36,7 @@ def solve_spd(matrix: Tensor, rhs: Tensor) -> Tensor:
     rows = []
     for i in range(n):
         pivot = a[:, :1, :1]
-        pivot = torch.where(pivot > 0, pivot, float("nan"))
+        pivot = torch.where((pivot > 0) if symmetric else (pivot != 0), pivot, float("nan"))
         y = b[:, :1] / pivot
         if i == n - 1:
             break

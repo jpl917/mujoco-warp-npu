@@ -1,0 +1,15 @@
+{
+  "suite": "unittest discover -s tests",
+  "cpu": {
+    "run": 80,
+    "passed": 79,
+    "skipped": 1,
+    "seconds": 10.539
+  },
+  "npu:0": {
+    "run": 80,
+    "passed": 80,
+    "skipped": 0,
+    "seconds": 31.048
+  }
+}

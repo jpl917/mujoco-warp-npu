@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, fields
+from typing import TYPE_CHECKING
 
 import mujoco
 import numpy as np
@@ -13,6 +14,9 @@ from torch import Tensor
 from .contact import ContactSolver
 from .dynamics import Dynamics
 from .forces import Forces
+
+if TYPE_CHECKING:
+    from .sensor import Sensors
 
 
 def resolve_device(device: str | torch.device, dtype: torch.dtype) -> torch.device:
@@ -44,8 +48,23 @@ class Model:
     nq: int
     nv: int
     nu: int
+    na: int
+    nsensordata: int
+    nmocap: int
+    neq: int
+    nkey: int
+    nuserdata: int
+    integrator: int
+    sensors: Sensors | None
+    energy_enabled: bool
+    mocap_pos0: Tensor
+    mocap_quat0: Tensor
+    eq_active0: Tensor
+    keys: dict[str, Tensor]
     nbody: int
     ngeom: int
+    nsite: int
+    ntendon: int
     timestep: float
     qpos0: Tensor
     geom_friction: Tensor
@@ -59,15 +78,13 @@ class Model:
 def _validate(m: mujoco.MjModel) -> None:
     if m.nv < 1 or not math.isfinite(m.opt.timestep) or m.opt.timestep <= 0:
         raise ValueError("expected a dynamic model with a finite, positive timestep")
-    if m.opt.integrator != mujoco.mjtIntegrator.mjINT_EULER:
-        raise NotImplementedError("only semi-implicit Euler integration is supported")
-    if m.opt.solver != mujoco.mjtSolver.mjSOL_NEWTON:
-        raise NotImplementedError("only Newton constraint models are supported")
+    if m.opt.solver not in (mujoco.mjtSolver.mjSOL_NEWTON, mujoco.mjtSolver.mjSOL_CG):
+        raise NotImplementedError("only Newton and CG constraint models are supported")
+    supported = int(mujoco.mjtEnableBit.mjENBL_ENERGY) | int(mujoco.mjtEnableBit.mjENBL_OVERRIDE)
     for count, feature in (
-        (m.neq, "equality constraints"),
         (m.nplugin, "plugins"),
-        (m.nsensor, "sensors"),
-        (m.opt.enableflags, "nondefault enable flags"),
+        (m.nflex, "flexible bodies"),
+        (m.opt.enableflags & ~supported, "nondefault enable flags"),
     ):
         if count:
             raise NotImplementedError(f"unsupported MJCF feature: {feature}")
@@ -86,6 +103,12 @@ def put_model(
         raise ValueError("iterations must be a positive integer")
     target = resolve_device(device, dtype)
     forces = Forces(mjm, target, dtype)
+    sensors = None
+    if mjm.nsensor and not mjm.opt.disableflags & int(mujoco.mjtDisableBit.mjDSBL_SENSOR):
+        from .sensor import Sensors
+
+        sensors = Sensors(mjm, target, dtype, forces)
+    energy = bool(mjm.opt.enableflags & int(mujoco.mjtEnableBit.mjENBL_ENERGY))
     damp = None
     if np.any(mjm.dof_damping) and not (
         mjm.opt.disableflags & int(mujoco.mjtDisableBit.mjDSBL_EULERDAMP)
@@ -95,19 +118,46 @@ def put_model(
     def tensor(value: np.ndarray) -> Tensor:
         return torch.tensor(value, device=target, dtype=dtype)
 
+    mocap = np.flatnonzero(mjm.body_mocapid >= 0)
+    mocap = mocap[np.argsort(mjm.body_mocapid[mocap])]
+    keyfields = {
+        "time": "time",
+        "qpos": "qpos",
+        "qvel": "qvel",
+        "ctrl": "ctrl",
+        "act": "act",
+        "mocap_pos": "mpos",
+        "mocap_quat": "mquat",
+    }
+    keys = {k: tensor(getattr(mjm, "key_" + v)) for k, v in keyfields.items()} if mjm.nkey else {}
     return Model(
         device=target,
         dtype=dtype,
         nq=mjm.nq,
         nv=mjm.nv,
         nu=mjm.nu,
+        na=mjm.na,
+        neq=mjm.neq,
+        nkey=mjm.nkey,
+        nuserdata=mjm.nuserdata,
+        nmocap=mjm.nmocap,
+        nsensordata=mjm.nsensordata,
+        integrator=int(mjm.opt.integrator),
+        sensors=sensors,
+        energy_enabled=energy or bool(sensors and sensors.needs_energy),
+        mocap_pos0=tensor(mjm.body_pos[mocap]),
+        mocap_quat0=tensor(mjm.body_quat[mocap]),
+        eq_active0=torch.tensor(mjm.eq_active0, device=target, dtype=torch.bool),
+        keys=keys,
         nbody=mjm.nbody,
         ngeom=mjm.ngeom,
+        nsite=mjm.nsite,
+        ntendon=mjm.ntendon,
         timestep=mjm.opt.timestep,
         qpos0=tensor(mjm.qpos0),
         geom_friction=tensor(mjm.geom_friction),
         body_ipos=tensor(mjm.body_ipos),
-        dynamics=Dynamics(mjm, target, dtype),
+        dynamics=Dynamics(mjm, target, dtype, forces.tr),
         forces=forces,
         constraints=ContactSolver(mjm, target, dtype, iterations),
         damping_matrix=damp,
@@ -126,6 +176,16 @@ class Data:
     qpos: Tensor
     qvel: Tensor
     ctrl: Tensor
+    act: Tensor
+    act_dot: Tensor
+    userdata: Tensor
+    qacc_warmstart: Tensor
+    mocap_pos: Tensor
+    mocap_quat: Tensor
+    eq_active: Tensor
+    sensordata: Tensor
+    energy: Tensor
+    qfrc_inverse: Tensor
     qfrc_applied: Tensor
     xfrc_applied: Tensor
     geom_friction: Tensor
@@ -136,6 +196,19 @@ class Data:
     qfrc_actuator: Tensor
     actuator_force: Tensor
     qfrc_constraint: Tensor
+    qfrc_smooth: Tensor
+    qM: Tensor
+    actuator_length: Tensor
+    actuator_velocity: Tensor
+    actuator_moment: Tensor
+    ten_length: Tensor
+    ten_velocity: Tensor
+    ten_J: Tensor
+    xipos: Tensor
+    geom_xpos: Tensor
+    geom_xmat: Tensor
+    site_xpos: Tensor
+    site_xmat: Tensor
     xpos: Tensor
     xmat: Tensor
 
@@ -145,7 +218,7 @@ class Data:
 
     def invalid(self) -> Tensor:
         """Device boolean mask of worlds with nonfinite positions, speeds or accelerations."""
-        state = torch.cat((self.qpos, self.qvel, self.qacc), dim=1)
+        state = torch.cat((self.qpos, self.qvel, self.qacc, self.act), dim=1)
         return ~torch.isfinite(state).all(dim=1)
 
 
@@ -174,11 +247,28 @@ def make_data(
         src = torch.as_tensor(value, device=target, dtype=precision)
         return src.expand(nworld, *src.shape).clone()
 
+    if isinstance(mjm, Model):
+        pos, quat = mjm.mocap_pos0, mjm.mocap_quat0
+    else:
+        bodies = np.flatnonzero(mjm.body_mocapid >= 0)
+        bodies = bodies[np.argsort(mjm.body_mocapid[bodies])]
+        pos, quat = mjm.body_pos[bodies], mjm.body_quat[bodies]
+    eq = torch.as_tensor(mjm.eq_active0, device=target, dtype=torch.bool)
     return Data(
         time=zeros(),
         qpos=repeat(mjm.qpos0),
         qvel=zeros(mjm.nv),
         ctrl=zeros(mjm.nu),
+        act=zeros(mjm.na),
+        act_dot=zeros(mjm.na),
+        userdata=zeros(mjm.nuserdata),
+        qacc_warmstart=zeros(mjm.nv),
+        mocap_pos=repeat(pos),
+        mocap_quat=repeat(quat),
+        eq_active=eq.expand(nworld, mjm.neq).clone(),
+        sensordata=zeros(mjm.nsensordata),
+        energy=zeros(2),
+        qfrc_inverse=zeros(mjm.nv),
         qfrc_applied=zeros(mjm.nv),
         xfrc_applied=zeros(mjm.nbody, 6),
         geom_friction=repeat(mjm.geom_friction),
@@ -189,6 +279,19 @@ def make_data(
         qfrc_actuator=zeros(mjm.nv),
         actuator_force=zeros(mjm.nu),
         qfrc_constraint=zeros(mjm.nv),
+        qfrc_smooth=zeros(mjm.nv),
+        qM=zeros(mjm.nv, mjm.nv),
+        actuator_length=zeros(mjm.nu),
+        actuator_velocity=zeros(mjm.nu),
+        actuator_moment=zeros(mjm.nu, mjm.nv),
+        ten_length=zeros(mjm.ntendon),
+        ten_velocity=zeros(mjm.ntendon),
+        ten_J=zeros(mjm.ntendon, mjm.nv),
+        xipos=zeros(mjm.nbody, 3),
+        geom_xpos=zeros(mjm.ngeom, 3),
+        geom_xmat=zeros(mjm.ngeom, 3, 3),
+        site_xpos=zeros(mjm.nsite, 3),
+        site_xmat=zeros(mjm.nsite, 3, 3),
         xpos=zeros(mjm.nbody, 3),
         xmat=zeros(mjm.nbody, 3, 3),
     )
@@ -202,7 +305,14 @@ def check_layout(m: Model, d: Data) -> None:
         d.qpos.shape != (d.nworld, m.nq)
         or d.qvel.shape != (d.nworld, m.nv)
         or d.ctrl.shape != (d.nworld, m.nu)
+        or d.act.shape != (d.nworld, m.na)
+        or d.mocap_pos.shape != (d.nworld, m.nmocap, 3)
+        or d.sensordata.shape != (d.nworld, m.nsensordata)
+        or d.eq_active.shape != (d.nworld, m.neq)
         or d.xpos.shape != (d.nworld, m.nbody, 3)
+        or d.site_xpos.shape != (d.nworld, m.nsite, 3)
+        or d.ten_length.shape != (d.nworld, m.ntendon)
+        or d.userdata.shape != (d.nworld, m.nuserdata)
         or d.geom_friction.shape != (d.nworld, m.ngeom, 3)
     ):
         raise ValueError("data and model dimensions must match")
@@ -216,7 +326,13 @@ def reset_data(m: Model, d: Data, reset: Tensor | None = None) -> None:
         reset.shape != (d.nworld,) or reset.dtype != torch.bool or reset.device != m.device
     ):
         raise ValueError("reset must be a device boolean vector of length nworld")
-    initial = {"qpos": m.qpos0, "geom_friction": m.geom_friction}
+    initial = {
+        "qpos": m.qpos0,
+        "geom_friction": m.geom_friction,
+        "eq_active": m.eq_active0,
+        "mocap_pos": m.mocap_pos0,
+        "mocap_quat": m.mocap_quat0,
+    }
     for field in fields(d):
         dst = getattr(d, field.name)
         if not dst.numel():
@@ -230,3 +346,30 @@ def reset_data(m: Model, d: Data, reset: Tensor | None = None) -> None:
         else:
             mask = reset.reshape((d.nworld,) + (1,) * (dst.ndim - 1))
             dst.copy_(torch.where(mask, 0.0 if value is None else value, dst))
+
+
+@torch.no_grad()
+def reset_data_keyframe(m: Model, d: Data, key: int | Tensor) -> None:
+    """Reset to one keyframe or a device index per world. Negative one selects defaults."""
+    check_layout(m, d)
+    if isinstance(key, int):
+        if not -1 <= key < m.nkey:
+            raise IndexError("keyframe index outside model")
+        index = torch.full((d.nworld,), key, dtype=torch.long, device=m.device)
+    else:
+        if (
+            key.device != m.device
+            or key.shape != (d.nworld,)
+            or key.dtype not in (torch.int32, torch.int64)
+        ):
+            raise ValueError("expected integer keyframe vector on the model device")
+        index = key.long()
+        if ((index < -1) | (index >= m.nkey)).any().item():
+            raise IndexError("keyframe index outside model")
+    reset_data(m, d)
+    for name, values in m.keys.items():
+        dst = getattr(d, name)
+        if dst.numel():
+            selected = values.index_select(0, index.clamp_min(0)).reshape_as(dst)
+            active = (index >= 0).reshape((d.nworld,) + (1,) * (dst.ndim - 1))
+            dst.copy_(torch.where(active, selected, dst))

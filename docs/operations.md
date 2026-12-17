@@ -30,7 +30,7 @@ ASCEND_RT_VISIBLE_DEVICES=1 make compare
 ASCEND_RT_VISIBLE_DEVICES=1 make bench
 ```
 
-基础环境需有 setuptools ≥ 77 和 wheel。安装普通运行包可省略 dev 和 reference。实机使用 `make build` 生成 wheel 和源码包。在相同平台安装已构建的 wheel 时，可在已满足所有依赖的虚拟环境中执行 `python -m pip install --no-deps dist/mjwarp_ascend-0.1.0-py3-none-any.whl`。
+基础环境需有 setuptools ≥ 77 和 wheel。安装普通运行包可省略 dev 和 reference。实机使用 `make build` 生成 wheel 和源码包。在相同平台安装已构建的 wheel 时，可在已满足所有依赖的虚拟环境中执行 `python -m pip install --no-deps dist/mjwarp_ascend-0.2.0-py3-none-any.whl`。
 
 ## CPU 开发
 

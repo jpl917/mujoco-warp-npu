@@ -7,3 +7,7 @@ https://github.com/google-deepmind/mujoco_warp
 Changes include a PyTorch/Ascend execution path, dense batched storage, static
 contact candidates, different linear algebra and reduced API and scene coverage.
 No endorsement by the upstream project or hardware vendors is implied.
+
+tests/assets/humanoid.xml is derived from MuJoCo Warp test_data/humanoid
+at commit 636d2f5e06e6b7e7a9dd4ed13f535ba52ef76d72, with normalized whitespace.
+Copyright 2021 DeepMind Technologies Limited, Apache License 2.0.

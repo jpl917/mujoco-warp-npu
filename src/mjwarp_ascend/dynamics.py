@@ -10,8 +10,14 @@ dynamics, without forming a time derivative of each Jacobian.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
 import mujoco
+
+from .tendon_inertia import TendonInertia
+
+if TYPE_CHECKING:
+    from .transmission import Transmission
 import torch
 from torch import Tensor
 
@@ -37,6 +43,12 @@ class Kinematics:
     jacr: Tensor
     mass: Tensor
     bias: Tensor
+    acc: Tensor
+    alpha: Tensor
+    ten_length: Tensor | None = None
+    ten_J: Tensor | None = None
+    adhesion: dict[int, Tensor] | None = None
+    drives: tuple[Tensor, Tensor] | None = None
 
 
 @dataclass(frozen=True)
@@ -85,12 +97,17 @@ class _Frame:
 class Dynamics:
     """Compile immutable model geometry and inertial data for a device."""
 
-    def __init__(self, m: mujoco.MjModel, device: torch.device, dtype: torch.dtype):
+    def __init__(
+        self,
+        m: mujoco.MjModel,
+        device: torch.device,
+        dtype: torch.dtype,
+        transmission: Transmission | None = None,
+    ):
         def tensor(value) -> Tensor:
             return torch.tensor(value, device=device, dtype=dtype)
 
-        if m.nmocap:
-            raise NotImplementedError("Mocap bodies require per-world pose inputs")
+        self._mocap = tuple(map(int, m.body_mocapid))
         self._bodies = tuple(
             _Body(
                 parent=int(m.body_parentid[i]),
@@ -115,6 +132,19 @@ class Dynamics:
         self._pos = tensor(m.body_pos)
         self._rot = quat_matrix(tensor(m.body_quat))
         self._ipos = tensor(m.body_ipos)
+        self._mounts = tuple(
+            (
+                name,
+                torch.tensor(ids, device=device, dtype=torch.long),
+                tensor(pos),
+                quat_matrix(tensor(quat)),
+            )
+            for name, ids, pos, quat in (
+                ("geom", m.geom_bodyid, m.geom_pos, m.geom_quat),
+                ("site", m.site_bodyid, m.site_pos, m.site_quat),
+            )
+            if len(ids)
+        )
         self._irot = quat_matrix(tensor(m.body_iquat))
         self._mass = tensor(m.body_mass).reshape(-1, 1)
         self._inertia = tensor(m.body_inertia)
@@ -124,6 +154,12 @@ class Dynamics:
         self._eye3 = torch.eye(3, device=device, dtype=dtype)
         self._basis = torch.eye(m.nv, device=device, dtype=dtype)
         self._armature = self._basis * tensor(m.dof_armature)
+        if m.ntendon and transmission is None:
+            from .transmission import Transmission
+
+            transmission = Transmission(m, device, dtype)
+        self._transmission = transmission if m.ntendon else None
+        self._tendon_inertia = TendonInertia(m, self._basis) if m.tendon_armature.any() else None
         self._gravity = tensor(m.opt.gravity)
         if m.opt.disableflags & int(mujoco.mjtDisableBit.mjDSBL_GRAVITY):
             self._gravity.zero_()
@@ -180,7 +216,13 @@ class Dynamics:
             return rotated.translated(-matvec(rot, self._anchor[j]))
         return rotated
 
-    def compute(self, qpos: Tensor, qvel: Tensor) -> Kinematics:
+    def compute(
+        self,
+        qpos: Tensor,
+        qvel: Tensor,
+        mocap_pos: Tensor | None = None,
+        mocap_quat: Tensor | None = None,
+    ) -> Kinematics:
         """Compute kinematics and smooth dynamics, without mutating the state."""
         worlds = qpos.shape[0]
         zero = qpos.new_zeros((worlds, 3))
@@ -192,7 +234,14 @@ class Dynamics:
 
         for i, body in enumerate(self._bodies[1:], 1):
             frame = frames[body.parent]
-            if body.parent == 0:
+            slot = self._mocap[i]
+            if slot >= 0 and mocap_pos is not None and mocap_quat is not None:
+                frame = replace(
+                    frame,
+                    pos=mocap_pos[:, slot],
+                    rot=quat_matrix(normalize_quat(mocap_quat[:, slot])),
+                )
+            elif body.parent == 0:
                 # No inherited motion. Avoid shifting a zero spatial Jacobian
                 # and composing with an identity rotation on the device.
                 frame = replace(
@@ -231,14 +280,54 @@ class Dynamics:
             torque = inertia * matvec(local, frame.alpha) + cross(omega, inertia * omega)
             bias = bias + matvec(frame.jp, force) + matvec(angular, torque)
 
-        return Kinematics(
+        k = Kinematics(
             xpos=torch.stack([f.pos for f in frames], 1),
             xmat=torch.stack([f.rot for f in frames], 1),
             jacp=torch.stack([f.jp for f in frames], 1).transpose(2, 3),
             jacr=torch.stack([f.jr for f in frames], 1).transpose(2, 3),
             mass=mass,
             bias=bias,
+            acc=torch.stack([f.acc for f in frames], 1),
+            alpha=torch.stack([f.alpha for f in frames], 1),
         )
+
+        if self._transmission is not None:
+            length, jacobian = self._transmission.tendon_kinematics(qpos, k)
+            k = replace(k, ten_length=length, ten_J=jacobian)
+            if self._tendon_inertia is not None:
+                mass, bias = self._tendon_inertia.project(k, qvel)
+                k = replace(k, mass=mass, bias=bias)
+        return k
+
+    def bias_derivative(self, qpos: Tensor, qvel: Tensor) -> Tensor:
+        """Differentiate the quadratic RNE bias by exact polarization at fixed q.
+
+        Each evaluation uses a batch of basis perturbations. The symmetric
+        difference with unit stride cancels the constant and quadratic terms.
+        """
+        worlds = qpos.shape[0]
+        expanded = qpos[:, None].expand(-1, self._nv, -1).flatten(0, 1)
+
+        def evaluate(directions: Tensor) -> Tensor:
+            return self.compute(expanded, directions.flatten(0, 1)).bias.reshape(
+                worlds, self._nv, self._nv
+            )
+
+        plus = evaluate(qvel[:, None] + self._basis)
+        minus = evaluate(qvel[:, None] - self._basis)
+        return ((plus - minus) * 0.5).transpose(1, 2)
+
+    def placements(self, k: Kinematics):
+        """Yield world poses of mounted geometries and sites as batched tensors."""
+        for name, ids, pos, rot in self._mounts:
+            axes = k.xmat.index_select(1, ids)
+            center = k.xpos.index_select(1, ids) + matvec(axes, pos)
+            yield name, center, matmul3(axes, rot)
+
+    def potential(self, kin: Kinematics) -> Tensor:
+        """Gravitational energy in world coordinates."""
+        centers = kin.xpos + matvec(kin.xmat, self._ipos)
+        return -(centers * self._mass * self._gravity).sum(dim=(1, 2))
 
     def integrate(self, qpos: Tensor, qvel: Tensor, dt: float) -> Tensor:
         """Advance positions by dt at the given generalized velocity."""

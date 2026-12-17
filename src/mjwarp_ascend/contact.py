@@ -14,10 +14,28 @@ import numpy as np
 import torch
 from torch import Tensor
 
+from .cg import conjugate_direction, secant_step
 from .collision import PrimitivePair, candidates, point_jacobian, tangents
+from .collision_math import Manifold
+from .cone import Cone
 from .dynamics import Kinematics
+from .equality import Coordinate, Equality
 from .linear import solve_spd
 from .math3d import matvec
+
+
+class ContactBatch(NamedTuple):
+    """Fixed slots for one geometry pair, with wrench on the second body."""
+
+    geoms: tuple[int, int]
+    bodies: tuple[int, int]
+    active: Tensor
+    gap: Tensor
+    point: Tensor
+    normal: Tensor
+    force: Tensor
+    torque: Tensor
+    tangent: Tensor
 
 
 class _Rows(NamedTuple):
@@ -78,11 +96,29 @@ class _Pair:
         device: torch.device,
         dtype: torch.dtype,
     ):
+        self.geoms = (i, j)
         self.shape = PrimitivePair(m, i, j, device, dtype)
+        self.detection_margin = float(
+            m.pair_margin[pair] if pair is not None else m.geom_margin[i] + m.geom_margin[j]
+        )
         self.i, self.j = i, j
         self.inv = float(m.body_invweight0[self.shape.a, 0] + m.body_invweight0[self.shape.b, 0])
         self.ratio = float(m.opt.impratio)
+        self.elliptic = m.opt.cone == mujoco.mjtCone.mjCONE_ELLIPTIC
+        self.friction_b = None
         self.material = None
+        if m.opt.enableflags & int(mujoco.mjtEnableBit.mjENBL_OVERRIDE):
+            self.detection_margin = float(m.opt.o_margin)
+            self.margin = float(
+                m.opt.o_margin
+                - (m.pair_gap[pair] if pair is not None else m.geom_gap[i] + m.geom_gap[j])
+            )
+            self.dim = int(
+                m.pair_dim[pair] if pair is not None else max(m.geom_condim[i], m.geom_condim[j])
+            )
+            self.material = torch.tensor(m.opt.o_friction, device=device, dtype=dtype)
+            self.response = _Response(m, m.opt.o_solref, m.opt.o_solimp)
+            return
         if pair is not None:
             if m.pair_gap[pair] < 0 or m.pair_margin[pair] < 0:
                 raise NotImplementedError("Negative pair margin or gap is unsupported")
@@ -90,6 +126,8 @@ class _Pair:
             self.dim = int(m.pair_dim[pair])
             self.material = torch.tensor(m.pair_friction[pair], device=device, dtype=dtype)
             self.response = _Response(m, m.pair_solref[pair], m.pair_solimp[pair])
+            if self.elliptic and m.pair_solreffriction[pair].any():
+                self.friction_b = _Response(m, m.pair_solreffriction[pair], m.pair_solimp[pair]).b
             return
 
         if any(m.geom_gap[g] < 0 or m.geom_margin[g] < 0 for g in (i, j)):
@@ -111,8 +149,11 @@ class _Pair:
         imp = mix * m.geom_solimp[i] + (1 - mix) * m.geom_solimp[j]
         self.response = _Response(m, ref, imp)
 
-    def rows(self, kin: Kinematics, vel: Tensor, friction: Tensor) -> _Rows:
-        contact = self.shape.collide(kin)
+    def rows(
+        self, kin: Kinematics, vel: Tensor, friction: Tensor, contact: Manifold | None = None
+    ) -> _Rows | Cone:
+        if contact is None:
+            contact = self.shape.collide(kin)
         n = contact.normal
         gap = contact.gap - self.margin
         a, b = self.shape.a, self.shape.b
@@ -141,11 +182,72 @@ class _Pair:
                 edges.append((roll_v * matvec(rot, v)).expand_as(normal))
         tangent = torch.stack(edges, 2)
         base = normal.unsqueeze(2)
+        if self.elliptic:
+            jac = torch.cat((base, tangent), 2)
+            r = self.response
+            imp = r.impedance(gap)
+            speed = matvec(jac, vel[:, None])
+            friction_b = self.friction_b if self.friction_b is not None else r.b
+            ref = torch.cat(
+                (
+                    (-r.k * imp * gap)[..., None] - r.b * speed[..., :1],
+                    -friction_b * speed[..., 1:],
+                ),
+                -1,
+            )
+            weight = (gap < 0) * ((1 - imp) * self.inv / imp).clamp_min(1e-15).reciprocal()
+            return Cone(jac, ref, weight[..., None], slide_u.square() / self.ratio)
         pyramid = torch.cat((base + tangent, base - tangent), 2)
         # Pyramidal R matches the friction impedance of the elliptic formulation.
         mu2 = slide_u.squeeze(-1).square()
         inv = (2 * self.inv / self.ratio) * mu2 * (1 + mu2)
         return self.response.rows(pyramid, gap, inv, vel)
+
+    def observe(self, kin: Kinematics, vel: Tensor, friction: Tensor, acc: Tensor) -> ContactBatch:
+        """Decode each physical force without relying on the order of active slots."""
+        contact = self.shape.collide(kin)
+        rows = self.rows(kin, vel, friction, contact)
+        n = contact.normal.expand_as(contact.point)
+        if isinstance(rows, Cone):
+            decoded = -rows.gradient(rows.residual(acc))
+        else:
+            residual = matvec(rows.jac, acc) - rows.reference
+            edges = (-residual * rows.weight).clamp_min(0).reshape(*contact.gap.shape, -1)
+            if self.dim == 1:
+                decoded = edges
+            else:
+                p, q = edges.chunk(2, -1)
+                decoded = torch.cat((edges.sum(-1, keepdim=True), p - q), -1)
+        force = n * decoded[..., :1]
+        torque = torch.zeros_like(force)
+        u, v = tangents(n, contact.tangent_hint)
+        if self.dim > 1:
+            if self.material is not None:
+                mu = self.material.clamp_min(1e-5)
+            else:
+                slide, twist, roll = (
+                    torch.maximum(friction[:, self.i], friction[:, self.j])
+                    .clamp_min(1e-5)
+                    .unbind(1)
+                )
+                mu = torch.stack((slide, slide, twist, roll, roll), 1)[:, None]
+            tangent = decoded[..., 1:] * mu[..., : self.dim - 1]
+            force = force + tangent[..., :1] * u + tangent[..., 1:2] * v
+            if self.dim >= 4:
+                torque = tangent[..., 2:3] * n
+            if self.dim == 6:
+                torque = torque + tangent[..., 3:4] * u + tangent[..., 4:5] * v
+        return ContactBatch(
+            self.geoms,
+            (self.shape.a, self.shape.b),
+            contact.gap < self.margin,
+            contact.gap,
+            contact.point,
+            n,
+            force,
+            torque,
+            u,
+        )
 
 
 class _Limit:
@@ -162,14 +264,48 @@ class _Limit:
         self.response = _Response(m, m.jnt_solref[j], m.jnt_solimp[j])
         self.jac = torch.stack((basis[dof], -basis[dof]))[:, None, :]
 
-    def rows(self, pos: Tensor, vel: Tensor) -> _Rows:
+    def rows(self, kin: Kinematics, pos: Tensor, vel: Tensor) -> _Rows:
         q = pos[:, self.pos]
         gap = torch.stack((q - self.low, self.high - q), -1)
         return self.response.rows(self.jac.expand(q.shape[0], -1, -1, -1), gap, self.inv, vel)
 
 
+class _BallLimit:
+    """Cone-angle stop on the shortest rotation of a ball joint."""
+
+    def __init__(self, m: mujoco.MjModel, j: int, basis: Tensor):
+        self.pos = int(m.jnt_qposadr[j])
+        v = int(m.jnt_dofadr[j])
+        self.axes = basis[v : v + 3]
+        self.bound = float(max(m.jnt_range[j]) - m.jnt_margin[j])
+        self.inv = float(m.dof_invweight0[v])
+        self.response = _Response(m, m.jnt_solref[j], m.jnt_solimp[j])
+
+    def rows(self, kin: Kinematics, pos: Tensor, vel: Tensor) -> _Rows:
+        quat = pos[:, self.pos : self.pos + 4]
+        norm = quat[:, 1:].square().sum(-1, keepdim=True).sqrt()
+        angle = 2 * torch.atan2(norm, quat[:, :1].abs())
+        axis = quat[:, 1:] / norm.clamp_min(1e-15)
+        jac = matvec(self.axes.T, torch.where(quat[:, :1] < 0, axis, -axis))
+        return self.response.rows(jac[:, None, None], self.bound - angle, self.inv, vel)
+
+
+class _TendonLimit:
+    def __init__(self, m: mujoco.MjModel, i: int, basis: Tensor):
+        self.c = Coordinate(m, i, True, basis)
+        self.low = float(m.tendon_range[i, 0] + m.tendon_margin[i])
+        self.high = float(m.tendon_range[i, 1] - m.tendon_margin[i])
+        self.response = _Response(m, m.tendon_solref_lim[i], m.tendon_solimp_lim[i])
+
+    def rows(self, kin: Kinematics, pos: Tensor, vel: Tensor) -> _Rows:
+        length, direction = self.c.evaluate(kin, pos)
+        jac = torch.stack((direction, -direction), 1).unsqueeze(2)
+        gap = torch.cat((length - self.low, self.high - length), 1)
+        return self.response.rows(jac, gap, self.c.inv, vel)
+
+
 class ContactSolver:
-    """Fixed-iteration semismooth Newton solver with a batched line search."""
+    """Fixed-iteration primal Newton or nonlinear CG with batched line search."""
 
     def __init__(
         self, m: mujoco.MjModel, device: torch.device, dtype: torch.dtype, iterations: int
@@ -177,88 +313,223 @@ class ContactSolver:
         if iterations < 1:
             raise ValueError("Constraint iterations must be positive")
         self.iterations = iterations
+        self.cg = m.opt.solver == mujoco.mjtSolver.mjSOL_CG
         flags = mujoco.mjtDisableBit
         disabled = int(m.opt.disableflags)
         self.active = False
         if disabled & int(flags.mjDSBL_CONSTRAINT):
             return
-        if m.neq and not disabled & int(flags.mjDSBL_EQUALITY):
-            raise NotImplementedError("Equality constraints are unsupported")
         basis = torch.eye(m.nv, device=device, dtype=dtype)
+        self.equalities = []
+        if not disabled & int(flags.mjDSBL_EQUALITY):
+            for i in range(m.neq):
+                self.equalities.append(
+                    (Equality(m, i, basis), _Response(m, m.eq_solref[i], m.eq_solimp[i]))
+                )
+        self.ne = sum(eq.size for eq, _ in self.equalities)
         self.limits = []
         if not disabled & int(flags.mjDSBL_LIMIT):
-            self.limits = [_Limit(m, j, basis) for j in range(m.njnt) if m.jnt_limited[j]]
+            for j in np.flatnonzero(m.jnt_limited):
+                cls = _BallLimit if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_BALL else _Limit
+                self.limits.append(cls(m, j, basis))
+            self.limits.extend(_TendonLimit(m, t, basis) for t in np.flatnonzero(m.tendon_limited))
         self.pairs = []
         if not disabled & int(flags.mjDSBL_CONTACT):
             for i, j, pair in candidates(m):
-                if m.opt.cone != mujoco.mjtCone.mjCONE_PYRAMIDAL:
-                    raise NotImplementedError("Only pyramidal contact cones are supported")
-                if m.opt.enableflags & int(mujoco.mjtEnableBit.mjENBL_OVERRIDE):
-                    raise NotImplementedError("Contact parameter override is unsupported")
                 self.pairs.append(_Pair(m, i, j, pair, device, dtype))
 
         self.loss = None
-        if not disabled & int(flags.mjDSBL_FRICTIONLOSS) and np.any(m.dof_frictionloss):
-            indices = np.flatnonzero(m.dof_frictionloss)
-            responses = [_Response(m, m.dof_solref[i], m.dof_solimp[i]) for i in indices]
-            self.loss = torch.tensor(m.dof_frictionloss[indices], device=device, dtype=dtype)
-            self.friction_jac = torch.stack([basis[int(i)] for i in indices])
-            self.damping = torch.tensor([r.b for r in responses], device=device, dtype=dtype)
-            imp = np.array([r.low if r.width > 1e-15 else (r.low + r.high) / 2 for r in responses])
-            weight = imp / ((1 - imp) * m.dof_invweight0[indices])
-            self.friction_weight = torch.tensor(weight, device=device, dtype=dtype)
-
-        self.active = bool(self.pairs or self.limits or self.loss is not None)
+        if not disabled & int(flags.mjDSBL_FRICTIONLOSS):
+            self._compile_friction(m, basis)
+        self.active = bool(self.equalities or self.pairs or self.limits or self.loss is not None)
         if self.active:
             if m.opt.noslip_iterations:
                 raise NotImplementedError("NoSlip postprocessing is unsupported")
-            self.trials = torch.tensor([0.5**i for i in range(10)], device=device, dtype=dtype)
+            self.trials = basis.new_tensor([0.5**i for i in range(21 if self.cg else 12)])
+            if not self.cg and not (self.limits or self.pairs or self.loss is not None):
+                self.iterations = 1
 
-    def solve(
-        self, kin: Kinematics, qpos: Tensor, qvel: Tensor, smooth_acc: Tensor, geom_friction: Tensor
-    ) -> Tensor:
-        """Minimize the sum of Gauss' principle and convex constraint penalties."""
-        if not self.active:
-            return smooth_acc
-        rows = [limit.rows(qpos, qvel) for limit in self.limits]
-        rows.extend(pair.rows(kin, qvel, geom_friction) for pair in self.pairs)
+    def _compile_friction(self, m: mujoco.MjModel, basis: Tensor) -> None:
+        self.friction_tendons = tuple(map(int, np.flatnonzero(m.tendon_frictionloss)))
+        rows, loss, damp, weights = [], [], [], []
+        for jac, friction, inv, refs, imps in (
+            (np.eye(m.nv), m.dof_frictionloss, m.dof_invweight0, m.dof_solref, m.dof_solimp),
+            (
+                None,
+                m.tendon_frictionloss,
+                m.tendon_invweight0,
+                m.tendon_solref_fri,
+                m.tendon_solimp_fri,
+            ),
+        ):
+            for i in np.flatnonzero(friction):
+                r = _Response(m, refs[i], imps[i])
+                imp = r.low if r.width > 1e-15 else (r.low + r.high) / 2
+                if jac is not None:
+                    rows.append(jac[i])
+                loss.append(friction[i])
+                damp.append(r.b)
+                weights.append(imp / max(1e-15, (1 - imp) * inv[i]))
+        if loss:
+            self.loss = basis.new_tensor(np.asarray(loss))
+            self.friction_jac = basis.new_tensor(np.asarray(rows).reshape(-1, m.nv))
+            self.damping = basis.new_tensor(damp)
+            self.friction_weight = basis.new_tensor(np.asarray(weights))
+
+    def _assemble(
+        self, kin, qpos, qvel, geom_friction, eq_active
+    ) -> tuple[_Rows | None, list[Cone]]:
+        rows, cones = [], []
+        for eq, response in self.equalities:
+            error, jac = eq.evaluate(kin, qpos)
+            imp = response.impedance(error.square().sum(-1, keepdim=True).sqrt())
+            ref = -response.k * imp * error - response.b * matvec(jac, qvel)
+            enabled = eq_active[:, eq.index : eq.index + 1] if eq_active is not None else eq.enabled
+            weight = enabled * ((1 - imp) * eq.inv / imp).clamp_min(1e-15).reciprocal()
+            rows.append(_Rows(jac, ref, weight.expand_as(error)))
+        rows.extend(limit.rows(kin, qpos, qvel) for limit in self.limits)
+        for pair in self.pairs:
+            block = pair.rows(kin, qvel, geom_friction)
+            if isinstance(block, Cone):
+                cones.append(block)
+            else:
+                rows.append(block)
         if self.loss is not None:
             jac = self.friction_jac.expand(qvel.shape[0], -1, -1)
+            if self.friction_tendons:
+                extra = torch.stack([kin.ten_J[:, i] for i in self.friction_tendons], 1)
+                jac = torch.cat((jac, extra), 1) if jac.shape[1] else extra
             ref = -self.damping * matvec(jac, qvel)
             rows.append(_Rows(jac, ref, self.friction_weight.expand_as(ref)))
-        jac, ref, weight = (torch.cat(column, 1) for column in zip(*rows, strict=True))
-        transpose = jac.transpose(1, 2)
+        scalar = _Rows(*(torch.cat(col, 1) for col in zip(*rows, strict=True))) if rows else None
+        return scalar, cones
+
+    def adhesion(self, k: Kinematics, body: int) -> Tensor:
+        """Average negative normal rows over detections, including inactive gaps."""
+        row = torch.zeros_like(k.bias)
+        count = row[:, :1]
+        if not self.active:
+            return row
+        for pair in self.pairs:
+            a, b = pair.shape.a, pair.shape.b
+            if body not in (a, b):
+                continue
+            contact = pair.shape.collide(k)
+            detected = (contact.gap < pair.detection_margin).unsqueeze(-1)
+            jac = point_jacobian(k, b, contact.point) - point_jacobian(k, a, contact.point)
+            normal = matvec(jac.transpose(-1, -2), contact.normal)
+            row = row - (normal * detected).sum(1)
+            count = count + detected.to(row.dtype).sum(1)
+        return row / count.clamp_min(1)
+
+    def observe(
+        self, kin: Kinematics, qvel: Tensor, geom_friction: Tensor, acc: Tensor
+    ) -> tuple[ContactBatch, ...]:
+        if not self.active:
+            return ()
+        return tuple(p.observe(kin, qvel, geom_friction, acc) for p in self.pairs)
+
+    def force(self, kin, qpos, qvel, acc, geom_friction, eq_active=None) -> Tensor:
+        """Inverse constraint response evaluated at a prescribed acceleration."""
+        result = torch.zeros_like(acc)
+        if not self.active:
+            return result
+        rows, cones = self._assemble(kin, qpos, qvel, geom_friction, eq_active)
+        if rows is not None:
+            grad, _ = self._penalty(matvec(rows.jac, acc) - rows.reference, rows.weight)
+            result = result - matvec(rows.jac.transpose(1, 2), grad)
+        for cone in cones:
+            result = result - cone.project_gradient(cone.residual(acc))
+        return result
+
+    def solve(
+        self,
+        kin: Kinematics,
+        qpos: Tensor,
+        qvel: Tensor,
+        smooth_acc: Tensor,
+        geom_friction: Tensor,
+        eq_active: Tensor | None = None,
+    ) -> Tensor:
+        """Minimize Gauss' principle plus unilateral, bilateral and cone costs."""
+        if not self.active:
+            return smooth_acc
+        rows, cones = self._assemble(kin, qpos, qvel, geom_friction, eq_active)
         acceleration = smooth_acc
+        history = None
         for _ in range(self.iterations):
-            residual = matvec(jac, acceleration) - ref
-            derivative, curvature = self._penalty(residual, weight)
             smooth = matvec(kin.mass, acceleration - smooth_acc)
-            gradient = smooth + matvec(transpose, derivative)
-            # Sum weighted outer products without mixed-precision matrix multiply.
-            hessian = kin.mass + (
-                (jac * curvature[..., None]).unsqueeze(-1) * jac.unsqueeze(-2)
-            ).sum(1)
-            direction = solve_spd(hessian, -gradient)
-            # Evaluate the directional derivative of all trial steps in parallel.
-            along = matvec(jac, direction)
-            candidate = residual[:, None] + self.trials[:, None] * along[:, None]
-            slopes, _ = self._penalty(candidate, weight[:, None])
+            gradient, hessian = smooth, kin.mass
+            if rows is not None:
+                jac, ref, weight = rows
+                residual = matvec(jac, acceleration) - ref
+                derivative, curvature = self._penalty(residual, weight)
+                gradient = gradient + matvec(jac.transpose(1, 2), derivative)
+                # For wide systems avoid a (B,R,V,V) temporary.
+                if not self.cg:
+                    if jac.shape[-1] > 8 or jac.shape[1] > 64:
+                        hessian = hessian + torch.bmm(
+                            jac.transpose(1, 2), jac * curvature[..., None]
+                        )
+                    else:
+                        hessian = hessian + (
+                            (jac * curvature[..., None]).unsqueeze(-1) * jac.unsqueeze(-2)
+                        ).sum(1)
+            cone_residuals = []
+            for cone in cones:
+                r = cone.residual(acceleration)
+                cone_residuals.append(r)
+                if self.cg:
+                    gradient = gradient + cone.project_gradient(r)
+                else:
+                    grad, hess = cone.derivatives(r)
+                    gradient, hessian = gradient + grad, hessian + hess
+            if self.cg:
+                history = conjugate_direction(kin.mass, gradient, history)
+                direction = history.direction
+            else:
+                direction = solve_spd(hessian, -gradient)
+            if not self.cg and not (self.pairs or self.limits or self.loss is not None):
+                return acceleration + direction
             linear = (smooth * direction).sum(-1, keepdim=True)
             quadratic = (matvec(kin.mass, direction) * direction).sum(-1, keepdim=True)
-            slope = linear + self.trials * quadratic + (slopes * along[:, None]).sum(-1)
+            slope = linear + self.trials * quadratic
+            if rows is not None:
+                along = matvec(jac, direction)
+                candidate = residual[:, None] + self.trials[:, None] * along[:, None]
+                slopes, _ = self._penalty(candidate, weight[:, None])
+                slope = slope + (slopes * along[:, None]).sum(-1)
+            for cone, r in zip(cones, cone_residuals, strict=True):
+                slope = slope + cone.slope(r, direction, self.trials)
+            if self.cg:
+                # Bracket the directional derivative's zero, then interpolate.
+                # A unit preconditioned step bounds a steepest descent minimum.
+                scale = secant_step(
+                    slope, self.trials, (gradient * direction).sum(-1, keepdim=True)
+                )
+                acceleration = acceleration + scale * direction
+                continue
             tolerance = 1e-5 * (gradient * direction).sum(-1, keepdim=True).abs()
             accepted = (slope <= tolerance) * self.trials
-            scale = accepted.amax(-1, keepdim=True).clamp_min(0.5**10)
+            scale = accepted.amax(-1, keepdim=True).clamp_min(0.5**12)
             acceleration = acceleration + scale * direction
         return acceleration
 
     def _penalty(self, residual: Tensor, weight: Tensor) -> tuple[Tensor, Tensor]:
-        """Return first and generalized second derivatives per constraint."""
-        if self.loss is None:
+        """Gradient and curvature of bilateral, unilateral and Huber rows."""
+        if not self.ne and self.loss is None:
             return residual.clamp_max(0) * weight, (residual < 0) * weight
-        split = residual.shape[-1] - self.loss.shape[0]
-        dry = residual[..., split:] * weight[..., split:]
-        clipped = torch.minimum(torch.maximum(dry, -self.loss), self.loss)
-        first = torch.cat((residual[..., :split].clamp_max(0) * weight[..., :split], clipped), -1)
-        active = torch.cat((residual[..., :split] < 0, dry.abs() < self.loss), -1)
-        return first, active * weight
+        stop = residual.shape[-1] - (0 if self.loss is None else self.loss.shape[0])
+        first, second = [], []
+        if self.ne:
+            first.append(residual[..., : self.ne] * weight[..., : self.ne])
+            second.append(weight[..., : self.ne].expand_as(first[-1]))
+        if self.ne < stop:
+            r, w = residual[..., self.ne : stop], weight[..., self.ne : stop]
+            first.append(r.clamp_max(0) * w)
+            second.append((r < 0) * w)
+        if self.loss is not None:
+            dry = residual[..., stop:] * weight[..., stop:]
+            first.append(torch.minimum(torch.maximum(dry, -self.loss), self.loss))
+            second.append((dry.abs() < self.loss) * weight[..., stop:])
+        return torch.cat(first, -1), torch.cat(second, -1)

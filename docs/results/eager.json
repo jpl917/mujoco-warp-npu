@@ -12,9 +12,9 @@
   "cases": [
     {
       "model": "arm",
-      "seconds": 5.039161243941635,
-      "world_steps_per_second": 104042.71159815113,
-      "mean_batch_ms": 9.842111804573506,
+      "seconds": 5.312223927932791,
+      "world_steps_per_second": 98694.634697755,
+      "mean_batch_ms": 10.375437359243733,
       "reference_worlds": [
         0,
         512,
@@ -28,9 +28,9 @@
     },
     {
       "model": "slide",
-      "seconds": 17.619047357933596,
-      "world_steps_per_second": 29756.88692748311,
-      "mean_batch_ms": 34.412201870964054,
+      "seconds": 17.690056608058512,
+      "world_steps_per_second": 29637.440490787707,
+      "mean_batch_ms": 34.55089181261428,
       "reference_worlds": [
         0,
         512,
@@ -38,7 +38,7 @@
       ],
       "final_state_max_abs_error": {
         "qpos": 2.388051451723827e-08,
-        "qvel": 5.838471100066135e-07
+        "qvel": 5.838529648787561e-07
       },
       "passed": true
     }

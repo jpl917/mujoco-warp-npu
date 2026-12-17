@@ -101,9 +101,8 @@ class ForcesTest(unittest.TestCase):
 
     def test_unsupported_models_fail_at_compilation(self) -> None:
         for attribute, replacement, diagnostic in [
-            ('type="ball"', 'type="ball" stiffness="1"', "springs"),
-            ("<body>", '<body gravcomp="1">', "compensation"),
-            ('gaintype="affine"', 'dyntype="filter" dynprm=".4"', "Stateful"),
+            ('biastype="affine"', 'biastype="user"', "callbacks"),
+            ('gaintype="affine"', 'gaintype="user"', "callbacks"),
         ]:
             with self.subTest(feature=diagnostic):
                 model = mujoco.MjModel.from_xml_string(_MODEL.replace(attribute, replacement))

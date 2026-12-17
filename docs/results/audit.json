@@ -1,0 +1,1972 @@
+{
+  "schema": 1,
+  "started_utc": "2026-12-17T08:45:26.593006+00:00",
+  "root": "mujoco_warp/test_data",
+  "pattern": "*.xml",
+  "reference": "native MuJoCo CPU, default reset state",
+  "device": "npu:0",
+  "dtype": "float32",
+  "python": "3.11.16",
+  "platform": "aarch64",
+  "versions": {
+    "mujoco-warp": "3.5.0.2",
+    "mujoco": "3.5.0",
+    "torch": "2.6.0",
+    "torch-npu": "2.6.0",
+    "numpy": "1.26.4"
+  },
+  "steps": 3,
+  "limits": {
+    "nv": 96,
+    "ngeom": 220
+  },
+  "tolerance": {
+    "qpos": 0.0001,
+    "qvel": 0.001
+  },
+  "total": 39,
+  "compiled": 27,
+  "counts": {
+    "within_tolerance": 27,
+    "unsupported": 5,
+    "static": 3,
+    "load_error": 1,
+    "over_limit": 3
+  },
+  "models": [
+    {
+      "model": "actuation/actuation.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "7f6e08971253a174f99a753363397f56352e3cf94f3695c6d86678b9676f03ef",
+      "features": {
+        "nq": 6,
+        "nv": 6,
+        "nu": 6,
+        "na": 0,
+        "nbody": 7,
+        "njnt": 6,
+        "ngeom": 6,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 6
+        },
+        "joints": {
+          "mjJNT_HINGE": 6
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 6
+        },
+        "dynamics": {
+          "mjDYN_NONE": 6
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 2,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "actuation/actuators.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "e8da8b062bb39c11ceef661a2cfddf0180400dfb5c8a08b2d91c76ddb9f9fcc9",
+      "features": {
+        "nq": 1,
+        "nv": 1,
+        "nu": 11,
+        "na": 6,
+        "nbody": 2,
+        "njnt": 1,
+        "ngeom": 1,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 1
+        },
+        "joints": {
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 11
+        },
+        "dynamics": {
+          "mjDYN_NONE": 5,
+          "mjDYN_INTEGRATOR": 2,
+          "mjDYN_FILTER": 2,
+          "mjDYN_FILTEREXACT": 2
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 5.223372446377939e-10,
+        "qvel": 1.7216470682424045e-07
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "actuation/adhesion.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "4858611fa1bb0969a74695d87e9723b2ec13a8915e3fe88df99407b2f3e83adb",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 1,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 3,
+        "ngeom": 5,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 4,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_SPHERE": 4
+        },
+        "joints": {
+          "mjJNT_SLIDE": 1,
+          "mjJNT_HINGE": 2
+        },
+        "transmissions": {
+          "mjTRN_BODY": 1
+        },
+        "dynamics": {
+          "mjDYN_NONE": 1
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 4.4927113808726493e-10,
+        "qvel": 1.2798522572299298e-07
+      },
+      "max_contacts_reference": 4,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "actuation/muscle.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "a01622241a81c2a6299fdaf2b62769ba9a3172f207c51875d1dbc330e1a469fd",
+      "features": {
+        "nq": 1,
+        "nv": 1,
+        "nu": 1,
+        "na": 1,
+        "nbody": 2,
+        "njnt": 1,
+        "ngeom": 1,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 1,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 1
+        },
+        "joints": {
+          "mjJNT_SLIDE": 1
+        },
+        "transmissions": {
+          "mjTRN_TENDON": 1
+        },
+        "dynamics": {
+          "mjDYN_MUSCLE": 1
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 6.469986051364958e-11,
+        "qvel": 1.7710962224581905e-08
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "actuation/position.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "c870ae00221656174ab557475429d21b152034b041adf6d6b42f126130e0d379",
+      "features": {
+        "nq": 6,
+        "nv": 6,
+        "nu": 6,
+        "na": 0,
+        "nbody": 7,
+        "njnt": 6,
+        "ngeom": 6,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 6
+        },
+        "joints": {
+          "mjJNT_HINGE": 6
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 6
+        },
+        "dynamics": {
+          "mjDYN_NONE": 6
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 2,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "actuation/site.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "111966edd93434d401be8c12e27ca648d6485869f5e85e59553bce09effee1dd",
+      "features": {
+        "nq": 4,
+        "nv": 4,
+        "nu": 6,
+        "na": 0,
+        "nbody": 5,
+        "njnt": 4,
+        "ngeom": 4,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 4
+        },
+        "joints": {
+          "mjJNT_HINGE": 4
+        },
+        "transmissions": {
+          "mjTRN_SITE": 6
+        },
+        "dynamics": {
+          "mjDYN_NONE": 6
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 4.77164733506813e-11,
+        "qvel": 1.2315725897438234e-08
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "actuation/slidercrank.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "e08ae4878f0f1545b4042a9774d8b7a57ddaee89e04bd6eddad8852dd62e4d07",
+      "features": {
+        "nq": 2,
+        "nv": 2,
+        "nu": 1,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 2,
+        "ngeom": 3,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_SPHERE": 2,
+          "mjGEOM_CYLINDER": 1
+        },
+        "joints": {
+          "mjJNT_HINGE": 2
+        },
+        "transmissions": {
+          "mjTRN_SLIDERCRANK": 1
+        },
+        "dynamics": {
+          "mjDYN_NONE": 1
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "actuation/tendon_force_limit.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "edc0af885ff8d2a28ce293e9ca1f258243bf267d4b2c69741498164065a3fa6e",
+      "features": {
+        "nq": 1,
+        "nv": 1,
+        "nu": 2,
+        "na": 0,
+        "nbody": 2,
+        "njnt": 1,
+        "ngeom": 1,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 1,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 7,
+        "geoms": {
+          "mjGEOM_SPHERE": 1
+        },
+        "joints": {
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {
+          "mjTRN_TENDON": 2
+        },
+        "dynamics": {
+          "mjDYN_NONE": 2
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "aloha_pot/scene.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "compile",
+      "xml_sha256": "f1f48dc6276f47586b05678ec0e49b0636e9d4ba2129a7fa15985058f13a4672",
+      "features": {
+        "nq": 24,
+        "nv": 23,
+        "nu": 14,
+        "na": 0,
+        "nbody": 26,
+        "njnt": 18,
+        "ngeom": 204,
+        "nmesh": 134,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 2,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 6,
+        "nkey": 11,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_MESH": 190,
+          "mjGEOM_BOX": 1,
+          "mjGEOM_SPHERE": 12
+        },
+        "joints": {
+          "mjJNT_HINGE": 12,
+          "mjJNT_SLIDE": 5,
+          "mjJNT_FREE": 1
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 14
+        },
+        "dynamics": {
+          "mjDYN_NONE": 14
+        },
+        "equalities": {
+          "mjEQ_JOINT": 2
+        },
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_ELLIPTIC",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "reason": "NotImplementedError: Unsupported collision pair 1, 38: mjGEOM_MESH / mjGEOM_MESH",
+      "status": "unsupported"
+    },
+    {
+      "model": "collision.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "79ec18e870d42279f395b25f064d03102ba3871854125b78895927e0e16b4133",
+      "features": {
+        "nq": 12,
+        "nv": 12,
+        "nu": 0,
+        "na": 0,
+        "nbody": 7,
+        "njnt": 12,
+        "ngeom": 7,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_SPHERE": 2,
+          "mjGEOM_CAPSULE": 2,
+          "mjGEOM_BOX": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 12
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 9.255414443751567e-10,
+        "qvel": 2.1956920593507734e-07
+      },
+      "max_contacts_reference": 11,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "collision_sdf/cow.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "compile",
+      "xml_sha256": "b9ff401b5fed988d38fa5815f81b8f950495ea2b2e59c3b9d1894562320b23e1",
+      "features": {
+        "nq": 14,
+        "nv": 12,
+        "nu": 0,
+        "na": 0,
+        "nbody": 4,
+        "njnt": 2,
+        "ngeom": 4,
+        "nmesh": 2,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 1,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_SDF": 3
+        },
+        "joints": {
+          "mjJNT_FREE": 2
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "reason": "NotImplementedError: unsupported MJCF feature: plugins",
+      "status": "unsupported"
+    },
+    {
+      "model": "collision_sdf/mesh.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "compile",
+      "xml_sha256": "6d5b848404378d1f8394bfa6e6a055174911dfee43102001e87bd9a7deba9645",
+      "features": {
+        "nq": 7,
+        "nv": 6,
+        "nu": 0,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 1,
+        "ngeom": 3,
+        "nmesh": 2,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 1,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_SDF": 1,
+          "mjGEOM_MESH": 1
+        },
+        "joints": {
+          "mjJNT_FREE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "reason": "NotImplementedError: unsupported MJCF feature: plugins",
+      "status": "unsupported"
+    },
+    {
+      "model": "collision_sdf/nutbolt.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "compile",
+      "xml_sha256": "87e7c69d60436d40d32557633710bd4b965bb459da03e89aa0f513ab7b6da342",
+      "features": {
+        "nq": 7,
+        "nv": 6,
+        "nu": 0,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 1,
+        "ngeom": 3,
+        "nmesh": 2,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 2,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_SDF": 2
+        },
+        "joints": {
+          "mjJNT_FREE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "reason": "NotImplementedError: unsupported MJCF feature: plugins",
+      "status": "unsupported"
+    },
+    {
+      "model": "collision_sdf/scene.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "inspect",
+      "xml_sha256": "a6cbe6cbf09f6d520e42f210e8645e63aaf5398d0ea7c9b4c060782e428ca1f7",
+      "features": {
+        "nq": 0,
+        "nv": 0,
+        "nu": 0,
+        "na": 0,
+        "nbody": 1,
+        "njnt": 0,
+        "ngeom": 1,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1
+        },
+        "joints": {},
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "status": "static",
+      "reason": "no degrees of freedom"
+    },
+    {
+      "model": "collision_sdf/tactile.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "compile",
+      "xml_sha256": "4d6750a77fe3d58a977b65ac16d212eb3f8c178bf2f35c39facb2cb972364ec9",
+      "features": {
+        "nq": 12,
+        "nv": 11,
+        "nu": 0,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 6,
+        "ngeom": 6,
+        "nmesh": 3,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 1,
+        "nsensor": 2,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_SDF": 1,
+          "mjGEOM_SPHERE": 1,
+          "mjGEOM_MESH": 2,
+          "mjGEOM_BOX": 1
+        },
+        "joints": {
+          "mjJNT_SLIDE": 3,
+          "mjJNT_HINGE": 2,
+          "mjJNT_FREE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {
+          "mjSENS_TACTILE": 2
+        },
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "reason": "NotImplementedError: unsupported MJCF feature: plugins",
+      "status": "unsupported"
+    },
+    {
+      "model": "collision_sdf/torus.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "load",
+      "xml_sha256": "deb408c4fa6dfccf696ee5d1b4b57bda8ce1e3a814ace980a5175fac41f41d8c",
+      "reason": "ValueError: Error: Error opening file 'torus.obj'",
+      "status": "load_error"
+    },
+    {
+      "model": "constraints.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "36e6ae5a710bc770653822fa1fdce4f95c79a0b9f9394e01304979663ce718bf",
+      "features": {
+        "nq": 59,
+        "nv": 50,
+        "nu": 3,
+        "na": 0,
+        "nbody": 14,
+        "njnt": 11,
+        "ngeom": 12,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 6,
+        "ntendon": 2,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 3,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_BOX": 11
+        },
+        "joints": {
+          "mjJNT_FREE": 7,
+          "mjJNT_BALL": 2,
+          "mjJNT_HINGE": 2
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 3
+        },
+        "dynamics": {
+          "mjDYN_NONE": 3
+        },
+        "equalities": {
+          "mjEQ_CONNECT": 2,
+          "mjEQ_WELD": 2,
+          "mjEQ_JOINT": 1,
+          "mjEQ_TENDON": 1
+        },
+        "sensors": {},
+        "timestep": 0.015,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 1.6347255131940962e-07,
+        "qvel": 7.986999704184843e-06
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "convex_collision/box100.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "inspect",
+      "xml_sha256": "0cbc74bebe29b2af63bff602ad49235c9fb2777a449d1760e7d5934fafb3fbc1",
+      "features": {
+        "nq": 700,
+        "nv": 600,
+        "nu": 0,
+        "na": 0,
+        "nbody": 101,
+        "njnt": 100,
+        "ngeom": 103,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_BOX": 103
+        },
+        "joints": {
+          "mjJNT_FREE": 100
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.001,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_CG",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "status": "over_limit",
+      "reason": "nv or ngeom exceeds configured limit"
+    },
+    {
+      "model": "flex/floppy.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "inspect",
+      "xml_sha256": "2b656757deca21416395193a38b674d23728a48832373be372550118530b0ad0",
+      "features": {
+        "nq": 2305,
+        "nv": 2305,
+        "nu": 1,
+        "na": 0,
+        "nbody": 770,
+        "njnt": 2305,
+        "ngeom": 770,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 2,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 1,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_SPHERE": 768,
+          "mjGEOM_CYLINDER": 1
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2304,
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 1
+        },
+        "dynamics": {
+          "mjDYN_NONE": 1
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.001,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_CG",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "status": "over_limit",
+      "reason": "nv or ngeom exceeds configured limit"
+    },
+    {
+      "model": "flex/scene.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "inspect",
+      "xml_sha256": "8b5e37baf8c50c0496858fe0d552bdfebd51b6ee934f1ee3875e917c936434ec",
+      "features": {
+        "nq": 0,
+        "nv": 0,
+        "nu": 0,
+        "na": 0,
+        "nbody": 1,
+        "njnt": 0,
+        "ngeom": 1,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1
+        },
+        "joints": {},
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "status": "static",
+      "reason": "no degrees of freedom"
+    },
+    {
+      "model": "hfield/hfield.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "371f442887238e2c250005318f4fc8252a963eefcf681894f4e9a79733fdc1b9",
+      "features": {
+        "nq": 7,
+        "nv": 6,
+        "nu": 0,
+        "na": 0,
+        "nbody": 2,
+        "njnt": 1,
+        "ngeom": 3,
+        "nmesh": 0,
+        "nhfield": 1,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_HFIELD": 1,
+          "mjGEOM_SPHERE": 1
+        },
+        "joints": {
+          "mjJNT_FREE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 1.3574066148880348e-08,
+        "qvel": 3.9482116673261736e-09
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "humanoid/humanoid.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "0a85cb5b1d86bbae5fab9ed8a5a5657c697600674f421293a15aea6754928adf",
+      "features": {
+        "nq": 28,
+        "nv": 27,
+        "nu": 21,
+        "na": 0,
+        "nbody": 17,
+        "njnt": 22,
+        "ngeom": 20,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 3,
+        "nkey": 3,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_CAPSULE": 16,
+          "mjGEOM_SPHERE": 3
+        },
+        "joints": {
+          "mjJNT_FREE": 1,
+          "mjJNT_HINGE": 21
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 21
+        },
+        "dynamics": {
+          "mjDYN_NONE": 21
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.005,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 32768
+      },
+      "max_abs_error": {
+        "qpos": 9.494349520466905e-08,
+        "qvel": 9.150981167077576e-06
+      },
+      "max_contacts_reference": 8,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "humanoid/n_humanoid.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "46633c48e6de993003b755a70f68ae4f9ac31964648dc8bc057cde898fa3475e",
+      "features": {
+        "nq": 84,
+        "nv": 81,
+        "nu": 63,
+        "na": 0,
+        "nbody": 49,
+        "njnt": 66,
+        "ngeom": 58,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 9,
+        "nkey": 3,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_CAPSULE": 48,
+          "mjGEOM_SPHERE": 9
+        },
+        "joints": {
+          "mjJNT_FREE": 3,
+          "mjJNT_HINGE": 63
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 63
+        },
+        "dynamics": {
+          "mjDYN_NONE": 63
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.005,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 2.1208427369856508e-07,
+        "qvel": 6.066427815726305e-06
+      },
+      "max_contacts_reference": 24,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "mug/mug.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "96e2bdf3c2e86887631b5b3e53a1d7a7751c6d39dedd46989c00e9abc0fff3b2",
+      "features": {
+        "nq": 7,
+        "nv": 6,
+        "nu": 0,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 1,
+        "ngeom": 36,
+        "nmesh": 1,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 1,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_MESH": 1,
+          "mjGEOM_BOX": 33,
+          "mjGEOM_CYLINDER": 1
+        },
+        "joints": {
+          "mjJNT_FREE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 1.973892198324182e-08,
+        "qvel": 1.9748238251192634e-05
+      },
+      "max_contacts_reference": 3,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "pendula.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "8c77a276530dc1623a54745df220f2207bd7ab38242145e0213332a45f8040cf",
+      "features": {
+        "nq": 41,
+        "nv": 36,
+        "nu": 11,
+        "na": 0,
+        "nbody": 21,
+        "njnt": 20,
+        "ngeom": 20,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 2,
+        "nmocap": 2,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 7,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_BOX": 18,
+          "mjGEOM_SPHERE": 2
+        },
+        "joints": {
+          "mjJNT_FREE": 2,
+          "mjJNT_BALL": 3,
+          "mjJNT_SLIDE": 4,
+          "mjJNT_HINGE": 11
+        },
+        "transmissions": {
+          "mjTRN_JOINT": 8,
+          "mjTRN_TENDON": 1,
+          "mjTRN_JOINTINPARENT": 2
+        },
+        "dynamics": {
+          "mjDYN_NONE": 11
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.02,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 16
+      },
+      "max_abs_error": {
+        "qpos": 6.204666624931576e-08,
+        "qvel": 2.5968184380609216e-07
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "primitives.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "inspect",
+      "xml_sha256": "540ee7ed41cf2a10bad072865e0bbcef32f0b5057a9866009c898e70178a6cc2",
+      "features": {
+        "nq": 875,
+        "nv": 750,
+        "nu": 0,
+        "na": 0,
+        "nbody": 126,
+        "njnt": 125,
+        "ngeom": 127,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 1,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_BOX": 26,
+          "mjGEOM_SPHERE": 25,
+          "mjGEOM_CAPSULE": 25,
+          "mjGEOM_ELLIPSOID": 25,
+          "mjGEOM_CYLINDER": 25
+        },
+        "joints": {
+          "mjJNT_FREE": 125
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "status": "over_limit",
+      "reason": "nv or ngeom exceeds configured limit"
+    },
+    {
+      "model": "ray.xml",
+      "compiled": false,
+      "steps_completed": 0,
+      "stage": "inspect",
+      "xml_sha256": "dc2864b5e55ebde2e6378c877c241ba180d9172bfbed997bbeadcf1834af21c4",
+      "features": {
+        "nq": 0,
+        "nv": 0,
+        "nu": 0,
+        "na": 0,
+        "nbody": 1,
+        "njnt": 0,
+        "ngeom": 8,
+        "nmesh": 2,
+        "nhfield": 1,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 0,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 0,
+        "geoms": {
+          "mjGEOM_PLANE": 1,
+          "mjGEOM_SPHERE": 1,
+          "mjGEOM_CAPSULE": 1,
+          "mjGEOM_BOX": 1,
+          "mjGEOM_MESH": 2,
+          "mjGEOM_HFIELD": 1,
+          "mjGEOM_CYLINDER": 1
+        },
+        "joints": {},
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "status": "static",
+      "reason": "no degrees of freedom"
+    },
+    {
+      "model": "tendon/armature.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "2b6041e8e2b5e9fbaf08be849a921cb6e25e944df16f7cf86d9122e82adc363a",
+      "features": {
+        "nq": 1,
+        "nv": 1,
+        "nu": 0,
+        "na": 0,
+        "nbody": 2,
+        "njnt": 1,
+        "ngeom": 1,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 1,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 1
+        },
+        "joints": {
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 1.603770615659153e-11,
+        "qvel": 2.4467921369564216e-09
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/damping.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "a957f89ef3fb9a448d609d7d6bca9e144bba5dba24491a2e84b038682c01499f",
+      "features": {
+        "nq": 1,
+        "nv": 1,
+        "nu": 0,
+        "na": 0,
+        "nbody": 2,
+        "njnt": 1,
+        "ngeom": 1,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 1,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 1
+        },
+        "joints": {
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.1,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 9.665045785922644e-08,
+        "qvel": 2.3602987386794894e-07
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/fixed.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "d1b9922352fa69ef9d7233e8216c9a85426d157e5e6a61f580e6cf561265ff9c",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 1,
+        "na": 0,
+        "nbody": 4,
+        "njnt": 3,
+        "ngeom": 3,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 1,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 3
+        },
+        "joints": {
+          "mjJNT_HINGE": 3
+        },
+        "transmissions": {
+          "mjTRN_TENDON": 1
+        },
+        "dynamics": {
+          "mjDYN_NONE": 1
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 1,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/fixed_site.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "34119f9384a07853998637970cad12c945b1b6ee4e44af7a8d7753bc5ab80273",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 2,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 3,
+        "ngeom": 2,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 2,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2,
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {
+          "mjTRN_TENDON": 2
+        },
+        "dynamics": {
+          "mjDYN_NONE": 2
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/pulley_fixed_site.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "55acc59e4ba096e1c98824a37ce9b86256f1eb332d295b2c60baa760fb199fb2",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 2,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 3,
+        "ngeom": 2,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 2,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2,
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {
+          "mjTRN_TENDON": 2
+        },
+        "dynamics": {
+          "mjDYN_NONE": 2
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/pulley_site.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "e4af6feee9c4f5bdb2afd3d1ae19832ab7399df9d91617ac4e59d74039c91942",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 4,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 3,
+        "ngeom": 2,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 4,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2,
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {
+          "mjTRN_TENDON": 4
+        },
+        "dynamics": {
+          "mjDYN_NONE": 4
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/pulley_site_fixed.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "0f15a6c19702611758f3ad6fa569502a4db422b0086842f01728c5bf48d1dc9f",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 0,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 3,
+        "ngeom": 2,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 2,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2,
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/pulley_wrap.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "51cf3efeef85a1a9572d1238ae7eb9aae8d7f15a6960ad77fc8ff5e2873de1e5",
+      "features": {
+        "nq": 2,
+        "nv": 2,
+        "nu": 0,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 2,
+        "ngeom": 4,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 3,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 2,
+          "mjGEOM_CYLINDER": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 9.786693677682479e-10,
+        "qvel": 2.7204814712078473e-07
+      },
+      "max_contacts_reference": 1,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/site.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "aace2cb6baace9e80b9a286b097edbd46cbf40a73d08151d9357985e78323b10",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 4,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 3,
+        "ngeom": 2,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 4,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2,
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {
+          "mjTRN_TENDON": 4
+        },
+        "dynamics": {
+          "mjDYN_NONE": 4
+        },
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/site_fixed.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "b57a08ee1d3b775dfa453e0d453f3aa8de7c367d9734299bc9102c16188e278b",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 0,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 3,
+        "ngeom": 2,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 2,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2,
+          "mjJNT_HINGE": 1
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/tendon_limit.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "4ac19402378f47aba71438ce715884fb0d128d8385b1927720043d10cd9ff074",
+      "features": {
+        "nq": 3,
+        "nv": 3,
+        "nu": 0,
+        "na": 0,
+        "nbody": 4,
+        "njnt": 3,
+        "ngeom": 3,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 1,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 3
+        },
+        "joints": {
+          "mjJNT_HINGE": 3
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 16
+      },
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 0.0
+      },
+      "max_contacts_reference": 0,
+      "status": "within_tolerance"
+    },
+    {
+      "model": "tendon/wrap.xml",
+      "compiled": true,
+      "steps_completed": 3,
+      "stage": "candidate",
+      "xml_sha256": "0c7c4a678b8f1865d3ef4a65993185579745a90c9f5bd1d10c149635b24a2a45",
+      "features": {
+        "nq": 2,
+        "nv": 2,
+        "nu": 0,
+        "na": 0,
+        "nbody": 3,
+        "njnt": 2,
+        "ngeom": 4,
+        "nmesh": 0,
+        "nhfield": 0,
+        "nflex": 0,
+        "neq": 0,
+        "ntendon": 3,
+        "nmocap": 0,
+        "nplugin": 0,
+        "nsensor": 0,
+        "ncam": 0,
+        "nkey": 1,
+        "geoms": {
+          "mjGEOM_SPHERE": 2,
+          "mjGEOM_CYLINDER": 2
+        },
+        "joints": {
+          "mjJNT_SLIDE": 2
+        },
+        "transmissions": {},
+        "dynamics": {},
+        "equalities": {},
+        "sensors": {},
+        "timestep": 0.002,
+        "integrator": "mjINT_EULER",
+        "solver": "mjSOL_NEWTON",
+        "cone": "mjCONE_PYRAMIDAL",
+        "enableflags": 0,
+        "disableflags": 0
+      },
+      "max_abs_error": {
+        "qpos": 9.786693677682479e-10,
+        "qvel": 2.7204814712078473e-07
+      },
+      "max_contacts_reference": 1,
+      "status": "within_tolerance"
+    }
+  ]
+}

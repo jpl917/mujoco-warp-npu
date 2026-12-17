@@ -7,14 +7,40 @@ import torch
 
 from .model import Data, Model, make_data
 
-_INPUTS = ("qpos", "qvel", "ctrl", "qfrc_applied", "xfrc_applied")
+_INPUTS = (
+    "userdata",
+    "qacc_warmstart",
+    "qpos",
+    "qvel",
+    "ctrl",
+    "act",
+    "mocap_pos",
+    "mocap_quat",
+    "eq_active",
+    "qfrc_applied",
+    "xfrc_applied",
+)
 _OUTPUTS = (
     "qacc",
+    "qfrc_inverse",
+    "act_dot",
+    "energy",
+    "sensordata",
     "qacc_smooth",
     "qfrc_bias",
     "qfrc_actuator",
     "qfrc_passive",
     "qfrc_constraint",
+    "qfrc_smooth",
+    "actuator_length",
+    "actuator_velocity",
+    "ten_length",
+    "ten_velocity",
+    "xipos",
+    "site_xpos",
+    "site_xmat",
+    "geom_xpos",
+    "geom_xmat",
     "actuator_force",
     "xpos",
     "xmat",
@@ -55,7 +81,7 @@ def get_data_into(result: mujoco.MjData, mjm: mujoco.MjModel, d: Data, world_id:
     for field in _INPUTS + _OUTPUTS:
         shape = getattr(d, field).shape[1:]
         dst = getattr(result, field)
-        if field == "xmat":
+        if field.endswith("xmat"):
             shape = (shape[0], 9)
         if shape != dst.shape:
             raise ValueError(f"host shape mismatch for {field}")
