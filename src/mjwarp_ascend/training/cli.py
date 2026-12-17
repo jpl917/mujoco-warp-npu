@@ -28,6 +28,7 @@ def _parser():
     p.add_argument("--worlds", type=int, default=64)
     p.add_argument("--size", type=int, default=64)
     p.add_argument("--views", nargs="+", default=["main"])
+    p.add_argument("--studio", action="store_true", help="use the detailed task renderer")
     p.add_argument("--graph", action="store_true")
     p.add_argument("--no-randomize", action="store_true")
     p.add_argument("--substeps", type=int, default=4)
@@ -107,6 +108,7 @@ def run(args, device, metrics=None):
         views=tuple(args.views),
         device=str(device),
         backend=args.backend,
+        studio=args.studio,
         graph=args.graph,
         substeps=args.substeps,
         camera_stride=args.camera_stride,

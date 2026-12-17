@@ -1,0 +1,100 @@
+{
+  "settings": {
+    "device": "npu:0",
+    "backend": "triton",
+    "graph": true,
+    "seed": 372,
+    "size": 64,
+    "steps": 5,
+    "worlds": [
+      128,
+      512,
+      1024
+    ],
+    "tasks": [
+      "navigation"
+    ],
+    "output": null,
+    "samples": 1
+  },
+  "cases": [
+    {
+      "task": "navigation",
+      "worlds": 128,
+      "studio": false,
+      "ms": [
+        1.9949249923229218,
+        1.999194989912212,
+        2.153678401373327
+      ],
+      "peak_allocated_bytes": 46543360,
+      "median_ms": 1.999194989912212,
+      "views_per_s": 128051.5413912884
+    },
+    {
+      "task": "navigation",
+      "worlds": 128,
+      "studio": true,
+      "ms": [
+        22.160702804103494,
+        21.25286718364805,
+        21.6022368054837
+      ],
+      "peak_allocated_bytes": 310861312,
+      "median_ms": 21.6022368054837,
+      "views_per_s": 11850.624650823878
+    },
+    {
+      "task": "navigation",
+      "worlds": 512,
+      "studio": false,
+      "ms": [
+        6.115991598926485,
+        6.11467759590596,
+        6.1290299985557795
+      ],
+      "peak_allocated_bytes": 84825600,
+      "median_ms": 6.115991598926485,
+      "views_per_s": 167429.9225950112
+    },
+    {
+      "task": "navigation",
+      "worlds": 512,
+      "studio": true,
+      "ms": [
+        89.97619398869574,
+        86.1699122004211,
+        100.67291820887476
+      ],
+      "peak_allocated_bytes": 590671872,
+      "median_ms": 89.97619398869574,
+      "views_per_s": 11380.788124119268
+    },
+    {
+      "task": "navigation",
+      "worlds": 1024,
+      "studio": false,
+      "ms": [
+        11.500437394715846,
+        11.476174998097122,
+        11.682163388468325
+      ],
+      "peak_allocated_bytes": 135868416,
+      "median_ms": 11.500437394715846,
+      "views_per_s": 178080.18336250438
+    },
+    {
+      "task": "navigation",
+      "worlds": 1024,
+      "studio": true,
+      "ms": [
+        531.3131703995168,
+        314.6939873928204,
+        166.02523839101195
+      ],
+      "peak_allocated_bytes": 591333888,
+      "median_ms": 314.6939873928204,
+      "views_per_s": 6507.909531311001
+    }
+  ]
+}

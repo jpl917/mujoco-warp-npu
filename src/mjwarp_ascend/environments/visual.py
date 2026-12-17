@@ -32,6 +32,7 @@ class EnvConfig:
     horizon: int = 128
     randomize: bool = True
     iterations: int = 8
+    studio: bool = False
 
     def __post_init__(self):
         if self.task not in ("servo", "navigation", "grasp"):
@@ -84,14 +85,27 @@ class VisualEnv:
         d = make_data(m, config.worlds)
         self.data = d
         self.device = m.device
-        self.camera = Imager(
-            self.host,
-            config.views,
-            config.size,
-            config.size,
-            device=m.device,
-            backend=config.backend,
-        )
+        if config.studio:
+            from ..rendering.studio import StudioCamera
+
+            self.camera = StudioCamera(
+                self.host,
+                asset.read_text(encoding="utf-8"),
+                self.task,
+                config.views,
+                config.size,
+                device=m.device,
+                backend=config.backend,
+            )
+        else:
+            self.camera = Imager(
+                self.host,
+                config.views,
+                config.size,
+                config.size,
+                device=m.device,
+                backend=config.backend,
+            )
         self.style = self.camera.appearance(config.worlds)
         self.actions = 4 if self.task == "grasp" else 2
         self.previous = d.qpos.new_zeros(config.worlds, self.actions)
@@ -107,7 +121,15 @@ class VisualEnv:
         self.proprio_size = self._proprio().shape[1]
         self.state_size = self._state().shape[1]
         self.step_graph = StepGraph(m, d) if config.graph else None
-        self.camera_graph = CameraGraph(m, d, self.camera, self.style) if config.graph else None
+        self.camera_graph = None
+        if config.graph:
+            tile = max(1, 2097152 // (len(config.views) * config.size**2))
+            if config.studio and config.worlds > tile:
+                from ..rendering.tiled_graph import TiledCameraGraph
+
+                self.camera_graph = TiledCameraGraph(m, d, self.camera, self.style, tile)
+            else:
+                self.camera_graph = CameraGraph(m, d, self.camera, self.style)
 
     def _noise(self, *shape: int) -> Tensor:
         return torch.rand((self.cfg.worlds, *shape), device=self.device) * 2.0 - 1.0

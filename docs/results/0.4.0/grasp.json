@@ -1,0 +1,107 @@
+{
+  "weights_sha256": "dc6a6566ef2ef63faf33842210bc51d03080cab5631780e62399268e588fb4df",
+  "legacy": {
+    "task": "grasp",
+    "studio": true,
+    "device": "npu:0",
+    "horizon": 155,
+    "updates": 64,
+    "results": [
+      {
+        "seed": 913,
+        "blank": false,
+        "worlds": 128,
+        "success": 0,
+        "invalid": 0,
+        "return": 6.556684970855713
+      }
+    ]
+  },
+  "adapted": {
+    "task": "grasp",
+    "studio": true,
+    "device": "npu:0",
+    "horizon": 155,
+    "updates": 0,
+    "results": [
+      {
+        "seed": 913,
+        "blank": false,
+        "worlds": 128,
+        "success": 34,
+        "invalid": 0,
+        "return": 14.882501602172852
+      }
+    ]
+  },
+  "training": [
+    {
+      "env": {
+        "task": "grasp",
+        "worlds": 128,
+        "size": 32,
+        "views": [
+          "main"
+        ],
+        "device": "npu:0",
+        "backend": "triton",
+        "graph": true,
+        "substeps": 5,
+        "camera_stride": 1,
+        "horizon": 155,
+        "randomize": true,
+        "iterations": 8,
+        "studio": true
+      },
+      "ppo": {
+        "horizon": 8,
+        "epochs": 2,
+        "minibatch": 512,
+        "learning_rate": 0.0003,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "clip": 0.2,
+        "entropy": 0.002,
+        "max_grad_norm": 0.7
+      },
+      "workers": 1,
+      "rollout_bytes": 5533696,
+      "initial_update": 0,
+      "initial_std": null,
+      "actor_transfer": false,
+      "seed": 7301,
+      "torch": "2.6.0+cpu"
+    },
+    {
+      "cloning": {
+        "worlds": 128,
+        "teacher_success": 128,
+        "student_before_relabel": [
+          7,
+          5
+        ],
+        "length": 143,
+        "losses": [
+          {
+            "initial": 0.16714511811733246,
+            "final": 0.010259678587317467
+          },
+          {
+            "initial": 0.2887064814567566,
+            "final": 0.041559524834156036
+          },
+          {
+            "initial": 0.09699022769927979,
+            "final": 0.04966745525598526
+          }
+        ]
+      }
+    },
+    {
+      "before": {
+        "return": 12.74827766418457,
+        "success_fraction": 0.2265625
+      }
+    }
+  ]
+}

@@ -48,6 +48,7 @@ def main():
     parser.add_argument("--backend", choices=("tensor", "triton"), default="tensor")
     parser.add_argument("--worlds", type=int, default=256)
     parser.add_argument("--seeds", type=int, nargs="+", default=[913, 1107, 3919])
+    parser.add_argument("--studio", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--graph", action="store_true")
     parser.add_argument("--ablate", action="store_true")
     args = parser.parse_args()
@@ -58,6 +59,10 @@ def main():
             | dict(worlds=args.worlds, device=args.device, backend=args.backend, graph=args.graph)
         )
     )
+    if args.studio is not None:
+        from dataclasses import replace
+
+        cfg = replace(cfg, studio=args.studio)
     env = VisualEnv(cfg)
     actor = VisualPolicy(env.camera.views, cfg.size, env.proprio_size, env.actions)
     actor.load_state_dict(
@@ -73,6 +78,7 @@ def main():
         json.dumps(
             {
                 "task": cfg.task,
+                "studio": cfg.studio,
                 "device": cfg.device,
                 "horizon": cfg.horizon,
                 "updates": payload["updates"],

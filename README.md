@@ -1,11 +1,12 @@
 # MJWarp Ascend
 
-基于 PyTorch 和 torch_npu 的 MuJoCo Warp 刚体仿真移植，当前版本 0.3.0。以 MuJoCo 3.5.0 和 MuJoCo Warp 3.5.0.2 为数值基线，在昇腾 910B3 实测。支持多环境仿真、接触与摩擦、传感器、轨迹和相机观测。生产部署前需在目标模型和业务负载上完成验收。
+基于 PyTorch 和 torch_npu 的 MuJoCo Warp 刚体仿真移植，当前版本 0.4.0。以 MuJoCo 3.5.0 和 MuJoCo Warp 3.5.0.2 为数值基线，在昇腾 910B3 实测。支持多环境仿真、接触与摩擦、传感器、轨迹和相机观测。生产部署前需在目标模型和业务负载上完成验收。
 
 ## 视觉强化学习
 
 支持图像伺服、移动机器人导航和平行夹爪抓取。使用三种渲染后端、按环境随机化、非对称 Actor-Critic、PPO、行为克隆及 DAgger。安装包自带三个独立 MJCF 场景。
 
+- [Studio RGB-D / 0.4.0](docs/studio.md)
 - [运行训练、继续训练和独立评估](docs/training.md)
 - [并行相机、点云、标签、纹理及高斯合成](docs/vision.md)
 - [0.3.0 实机实验与兼容限制](docs/validation-v3.md)

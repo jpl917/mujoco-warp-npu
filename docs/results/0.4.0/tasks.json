@@ -1,0 +1,73 @@
+{
+  "settings": {
+    "device": "npu:0",
+    "backend": "triton",
+    "graph": true,
+    "seed": 372,
+    "size": 64,
+    "steps": 5,
+    "worlds": [
+      128
+    ],
+    "tasks": [
+      "grasp",
+      "servo"
+    ],
+    "output": null,
+    "samples": 1
+  },
+  "cases": [
+    {
+      "task": "grasp",
+      "worlds": 128,
+      "studio": false,
+      "ms": [
+        1.4896420063450933,
+        1.4935520011931658,
+        1.4963742112740874
+      ],
+      "peak_allocated_bytes": 46663680,
+      "median_ms": 1.4935520011931658,
+      "views_per_s": 171403.47292594248
+    },
+    {
+      "task": "grasp",
+      "worlds": 128,
+      "studio": true,
+      "ms": [
+        19.103551213629544,
+        19.107771199196577,
+        19.112039194442332
+      ],
+      "peak_allocated_bytes": 298410496,
+      "median_ms": 19.107771199196577,
+      "views_per_s": 13397.690255510492
+    },
+    {
+      "task": "servo",
+      "worlds": 128,
+      "studio": false,
+      "ms": [
+        1.0889675933867693,
+        1.1202379828318954,
+        1.0919735999777913
+      ],
+      "peak_allocated_bytes": 46460928,
+      "median_ms": 1.0919735999777913,
+      "views_per_s": 234437.90216650526
+    },
+    {
+      "task": "servo",
+      "worlds": 128,
+      "studio": true,
+      "ms": [
+        13.453761604614556,
+        13.450237386859953,
+        13.445289200171828
+      ],
+      "peak_allocated_bytes": 285577216,
+      "median_ms": 13.450237386859953,
+      "views_per_s": 19033.12132246053
+    }
+  ]
+}
