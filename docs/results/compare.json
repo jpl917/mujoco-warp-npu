@@ -1,0 +1,33 @@
+{
+  "mujoco_warp": "3.5.0.2",
+  "warp_lang": "1.12.0",
+  "mujoco": "3.5.0",
+  "reference_device": "cpu",
+  "candidate_device": "npu:0",
+  "worlds": 4,
+  "steps": 5,
+  "absolute_tolerance": {
+    "qpos": 2e-05,
+    "qvel": 0.0001,
+    "qacc": 0.01
+  },
+  "cases": {
+    "driven_arm": {
+      "passed": true,
+      "max_abs_error": {
+        "qpos": 0.0,
+        "qvel": 5.960464477539063e-08,
+        "qacc": 1.9073486328125e-05
+      }
+    },
+    "sliding_sphere": {
+      "passed": true,
+      "max_abs_error": {
+        "qpos": 1.1920928955078125e-07,
+        "qvel": 8.940696716308594e-08,
+        "qacc": 2.09808349609375e-05
+      }
+    }
+  },
+  "passed": true
+}

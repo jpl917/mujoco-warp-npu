@@ -1,0 +1,23 @@
+<mujoco model="actuated two-link arm">
+  <compiler angle="radian"/>
+  <option timestep="0.002" integrator="Euler"/>
+  <default>
+    <joint axis="0 1 0" damping="0.12" armature="0.015"/>
+    <geom type="capsule" size="0.045" mass="0.8" contype="0" conaffinity="0"/>
+  </default>
+  <worldbody>
+    <camera name="front" pos="0 -2 0.5" xyaxes="1 0 0 0 0 1" fovy="42"/>
+    <body name="upper" pos="0 0 1">
+      <joint name="shoulder"/>
+      <geom fromto="0 0 0 0 0 -0.5" rgba=".05 .65 .7 1"/>
+      <body name="lower" pos="0 0 -0.5">
+        <joint name="elbow"/>
+        <geom fromto="0 0 0 0 0 -0.4" rgba="1 .5 .1 1"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position joint="shoulder" kp="12" kv="1" ctrlrange="-1 1"/>
+    <motor joint="elbow" gear="1.5" forcerange="-2 2"/>
+  </actuator>
+</mujoco>

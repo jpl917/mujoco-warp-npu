@@ -1,0 +1,6 @@
+include LICENSE NOTICE Makefile
+recursive-include docs *.md *.json
+recursive-include examples *.xml *.py
+recursive-include scripts *.sh
+recursive-include tools *.py
+recursive-include tests *.py

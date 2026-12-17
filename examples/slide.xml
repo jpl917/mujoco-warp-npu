@@ -1,0 +1,11 @@
+<mujoco model="friction sweep">
+  <option timestep="0.002" integrator="Euler" cone="pyramidal"/>
+  <worldbody>
+    <camera name="top" pos=".15 0 1.2" fovy="50"/>
+    <geom name="table" type="plane" size="0 0 .05" rgba=".18 .25 .3 1"/>
+    <body name="block" pos="0 0 .0498">
+      <freejoint/>
+      <geom type="box" size=".1 .07 .05" mass=".75" rgba=".85 .3 .1 1"/>
+    </body>
+  </worldbody>
+</mujoco>

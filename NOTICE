@@ -1,0 +1,9 @@
+mjwarp-ascend
+
+Independent port of selected MuJoCo Warp algorithms and interfaces.
+MuJoCo Warp, Copyright 2025 The Newton Developers, Apache License 2.0.
+https://github.com/google-deepmind/mujoco_warp
+
+Changes include a PyTorch/Ascend execution path, dense batched storage, static
+contact candidates, different linear algebra and reduced API and scene coverage.
+No endorsement by the upstream project or hardware vendors is implied.
