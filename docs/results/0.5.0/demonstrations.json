@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "source": "scripted_state_feedback",
+  "instruction": "Pick up the orange ball with the parallel gripper and hold it above the mat.",
+  "seed": 4171,
+  "size": 128,
+  "views": [
+    "main",
+    "side"
+  ],
+  "dt_s": 0.01,
+  "observation": "pre-action RGB uint8 [T,V,H,W,3], axial depth metres FP16 [T,V,H,W]",
+  "camera": "eye_m [V,3], axes [V,3,3] columns right/up/back, K uses integer pixel centres",
+  "proprio": "5 qpos, 5 qvel, elapsed seconds, previous action (4), image valid",
+  "action": "normalized [-1,1] xyz relative setpoint (0.05 m/unit), grip (-1 open, +1 close)",
+  "outcome": "post-action reward and flags, first episode only, no reset frames",
+  "rollout_steps_per_second": 87.98252302708399,
+  "episodes": [
+    {
+      "path": "episode-0000.npz",
+      "steps": 136,
+      "success": true,
+      "sha256": "a27b795d31603f7f90be9cd986b4f4b9a63ee44b33751cc80f7ebe21e713503c"
+    },
+    {
+      "path": "episode-0001.npz",
+      "steps": 136,
+      "success": true,
+      "sha256": "392d6a5175e2181380ef0a9eba09c4bb0ebfe0ae3860408ad4ae786ec1b460c7"
+    },
+    {
+      "path": "episode-0002.npz",
+      "steps": 136,
+      "success": true,
+      "sha256": "0ea06ebb1a541efe169fe805cbd903a15adb98581362c3b6edee3096a8d70c24"
+    },
+    {
+      "path": "episode-0003.npz",
+      "steps": 136,
+      "success": true,
+      "sha256": "9a44e028dd163ef50a2b071c13bb55ddd8f3154ed6c053fa4ccc4dcbf5c50af0"
+    },
+    {
+      "path": "episode-0004.npz",
+      "steps": 136,
+      "success": true,
+      "sha256": "d3b23eb81c4135ef7caa2ec342cfdbe155c5c6235dc02677cc2726991e9a1de7"
+    },
+    {
+      "path": "episode-0005.npz",
+      "steps": 136,
+      "success": true,
+      "sha256": "e8deeea9464b513512b41c42cc58ea402908795254588900e284b906634a034d"
+    },
+    {
+      "path": "episode-0006.npz",
+      "steps": 136,
+      "success": true,
+      "sha256": "c5cb5b7edffdf06e41a0be2b8c1fec6ea04aa3601dfed5b9c392c2c4b154b63b"
+    },
+    {
+      "path": "episode-0007.npz",
+      "steps": 136,
+      "success": true,
+      "sha256": "47295c9c6efad5b1416dc0068c1aa9ebf5cf5ecda98d37d5d76def856d3e7fbd"
+    }
+  ]
+}

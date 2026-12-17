@@ -17,6 +17,11 @@ def locate_ball(camera: Imager, frame: VisualFrame) -> tuple[Tensor, Tensor]:
     red, green, blue = frame.rgb.float().unbind(2)
     mask = (red > 24) & (red > 1.55 * green) & (red > 1.7 * blue) & (frame.depth > 0)
     xyz = camera.points(frame)
+    if getattr(camera, "backend", None) == "spatialrt":
+        # Restrict the calibrated search to the pickup area, excluding the stop button
+        # and tools. Only use measured depth, never the simulator's object pose.
+        inside = xyz[..., :2].abs().amax(-1) < 0.185
+        mask = mask & inside & (xyz[..., 2] < 0.10) & (xyz[..., 2] > 0.003)
     points = torch.where(mask[..., None], xyz, 0.0).flatten(1, 3)
     count = mask.float().flatten(1).sum(1, keepdim=True)
     mean = points.sum(1) / count.clamp_min(1.0)

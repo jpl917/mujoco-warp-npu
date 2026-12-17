@@ -1,0 +1,145 @@
+{
+  "backend": "spatialrt",
+  "weights_sha256": "bf450e3d34b5794f8ad90e194b0e47d70da2f0117ad37cfa8b14f6056b2e393e",
+  "training": [
+    {
+      "env": {
+        "task": "grasp",
+        "worlds": 128,
+        "size": 32,
+        "views": [
+          "main",
+          "side"
+        ],
+        "device": "npu:0",
+        "backend": "spatialrt",
+        "graph": true,
+        "substeps": 5,
+        "camera_stride": 1,
+        "horizon": 155,
+        "randomize": true,
+        "iterations": 8,
+        "studio": false
+      },
+      "ppo": {
+        "horizon": 8,
+        "epochs": 1,
+        "minibatch": 512,
+        "learning_rate": 3e-06,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "clip": 0.2,
+        "entropy": 0.002,
+        "max_grad_norm": 0.7
+      },
+      "workers": 1,
+      "rollout_bytes": 10776576,
+      "initial_update": 0,
+      "initial_std": 0.2,
+      "actor_transfer": false,
+      "seed": 7301,
+      "torch": "2.6.0+cpu"
+    },
+    {
+      "cloning": {
+        "worlds": 128,
+        "teacher_success": 128,
+        "student_before_relabel": [
+          15
+        ],
+        "length": 143,
+        "losses": [
+          {
+            "initial": 0.1702764630317688,
+            "final": 0.009862317703664303
+          },
+          {
+            "initial": 0.2698628902435303,
+            "final": 0.0692668929696083
+          }
+        ]
+      }
+    },
+    {
+      "before": {
+        "return": 4.32766580581665,
+        "success_fraction": 0.0
+      }
+    },
+    {
+      "update": 1,
+      "collect_s": 1.2113003499107435,
+      "optimize_s": 0.0666621980490163,
+      "transitions_per_s": 801.2754377151305,
+      "policy_loss": -0.0034549683332443237,
+      "value_loss": 0.0033916442189365625,
+      "grad_norm": 26.984363555908203,
+      "approx_kl": 0.0003811874194070697,
+      "reward": 0.007857372984290123,
+      "ended": 0.0,
+      "successes": 0.0,
+      "invalid": 0.0
+    },
+    {
+      "update": 2,
+      "collect_s": 1.2350635329494253,
+      "optimize_s": 0.04956097900867462,
+      "transitions_per_s": 797.1200848714611,
+      "policy_loss": -0.001669059507548809,
+      "value_loss": 0.0041212402284145355,
+      "grad_norm": 18.448884963989258,
+      "approx_kl": 0.00025577674387022853,
+      "reward": 0.0071913511492311954,
+      "ended": 0.0,
+      "successes": 0.0,
+      "invalid": 0.0
+    },
+    {
+      "update": 3,
+      "collect_s": 1.167327612056397,
+      "optimize_s": 0.05687059694901109,
+      "transitions_per_s": 836.4658537051301,
+      "policy_loss": -0.0029210466891527176,
+      "value_loss": 0.010151139460504055,
+      "grad_norm": 24.826690673828125,
+      "approx_kl": 0.0002081006532534957,
+      "reward": 0.015266910195350647,
+      "ended": 0.0,
+      "successes": 0.0,
+      "invalid": 0.0
+    },
+    {
+      "after": {
+        "return": 4.89431095123291,
+        "success_fraction": 0.0
+      }
+    }
+  ],
+  "evaluation": [
+    {
+      "task": "grasp",
+      "studio": false,
+      "device": "npu:0",
+      "horizon": 155,
+      "updates": 3,
+      "results": [
+        {
+          "seed": 913,
+          "blank": false,
+          "worlds": 128,
+          "success": 0,
+          "invalid": 0,
+          "return": 4.671048164367676
+        },
+        {
+          "seed": 913,
+          "blank": true,
+          "worlds": 128,
+          "success": 0,
+          "invalid": 0,
+          "return": 5.226110935211182
+        }
+      ]
+    }
+  ]
+}

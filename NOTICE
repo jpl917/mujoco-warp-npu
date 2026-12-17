@@ -11,3 +11,12 @@ No endorsement by the upstream project or hardware vendors is implied.
 tests/assets/humanoid.xml is derived from MuJoCo Warp test_data/humanoid
 at commit 636d2f5e06e6b7e7a9dd4ed13f535ba52ef76d72, with normalized whitespace.
 Copyright 2021 DeepMind Technologies Limited, Apache License 2.0.
+
+The source distribution also includes the native SpatialRT Ascend backend.
+SpatialRT
+Copyright 2026 The SpatialRT Team (Shanghai Artificial Intelligence Laboratory & Northwestern Polytechnical University). All Rights Reserved.
+
+This product includes software developed by The SpatialRT Team:
+  - Project Website: https://www.spatialrt.com/
+  - Source Repositories: https://github.com/SHAILAB-IPEC/SpatialRT and https://github.com/xkqin/SpatialRT
+  - Technical Report: "SpatialRT: Over 200x Acceleration for Photorealistic Embodied Simulation" (arXiv:2612.14607, https://arxiv.org/abs/2612.14607)

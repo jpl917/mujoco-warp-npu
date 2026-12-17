@@ -85,7 +85,15 @@ class VisualEnv:
         d = make_data(m, config.worlds)
         self.data = d
         self.device = m.device
-        if config.studio:
+        if config.backend == "spatialrt":
+            if config.studio or self.task != "grasp":
+                raise ValueError("SpatialRT is an independent grasp workcell backend")
+            from ..rendering.spatialrt import WorkcellCamera
+
+            self.camera = WorkcellCamera(
+                self.host, config.views, config.size, device=m.device, worlds=config.worlds
+            )
+        elif config.studio:
             from ..rendering.studio import StudioCamera
 
             self.camera = StudioCamera(
@@ -122,7 +130,7 @@ class VisualEnv:
         self.state_size = self._state().shape[1]
         self.step_graph = StepGraph(m, d) if config.graph else None
         self.camera_graph = None
-        if config.graph:
+        if config.graph and config.backend != "spatialrt":
             tile = max(1, 2097152 // (len(config.views) * config.size**2))
             if config.studio and config.worlds > tile:
                 from ..rendering.tiled_graph import TiledCameraGraph
@@ -169,6 +177,8 @@ class VisualEnv:
             tint = 1 + 0.22 * self._noise(self.model.ngeom, 3)
             light = 1 + 0.15 * self._noise(1, 1)
             jitter = 0.008 * self._noise(self.camera.views, 3)
+            if self.cfg.backend == "spatialrt":
+                jitter.zero_()
             friction = self._friction * (1 + 0.2 * self._noise(self.model.ngeom, 1))
             for buf, new in (
                 (self.style.tint, tint * light),

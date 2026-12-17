@@ -1,0 +1,143 @@
+{
+  "backend": "spatialrt",
+  "weights_sha256": "483f9ac5c838c41c51142c427c9de430a296c65c58db0f3402501feba7ab4b6a",
+  "training": [
+    {
+      "env": {
+        "task": "grasp",
+        "worlds": 256,
+        "size": 32,
+        "views": [
+          "main",
+          "side"
+        ],
+        "device": "npu:0",
+        "backend": "spatialrt",
+        "graph": true,
+        "substeps": 5,
+        "camera_stride": 1,
+        "horizon": 155,
+        "randomize": true,
+        "iterations": 8,
+        "studio": false
+      },
+      "ppo": {
+        "horizon": 8,
+        "epochs": 1,
+        "minibatch": 512,
+        "learning_rate": 3e-06,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "clip": 0.2,
+        "entropy": 0.002,
+        "max_grad_norm": 0.7
+      },
+      "workers": 1,
+      "rollout_bytes": 21553152,
+      "initial_update": 0,
+      "initial_std": 0.2,
+      "actor_transfer": false,
+      "seed": 7301,
+      "torch": "2.6.0+cpu"
+    },
+    {
+      "cloning": {
+        "worlds": 256,
+        "teacher_success": 256,
+        "student_before_relabel": [
+          84,
+          100
+        ],
+        "length": 143,
+        "losses": [
+          {
+            "initial": 0.10587014257907867,
+            "final": 0.008778849616646767
+          },
+          {
+            "initial": 0.20557940006256104,
+            "final": 0.027779243886470795
+          },
+          {
+            "initial": 0.06007769703865051,
+            "final": 0.025793548673391342
+          }
+        ]
+      }
+    },
+    {
+      "before": {
+        "return": 22.11929702758789,
+        "success_fraction": 0.79296875
+      }
+    }
+  ],
+  "evaluation": [
+    {
+      "task": "grasp",
+      "studio": false,
+      "device": "npu:0",
+      "horizon": 155,
+      "updates": 0,
+      "results": [
+        {
+          "seed": 913,
+          "blank": false,
+          "worlds": 128,
+          "success": 97,
+          "invalid": 0,
+          "return": 21.37837791442871
+        },
+        {
+          "seed": 913,
+          "blank": true,
+          "worlds": 128,
+          "success": 0,
+          "invalid": 0,
+          "return": 3.976442575454712
+        }
+      ]
+    },
+    {
+      "task": "grasp",
+      "studio": false,
+      "device": "npu:0",
+      "horizon": 155,
+      "updates": 0,
+      "results": [
+        {
+          "seed": 1107,
+          "blank": false,
+          "worlds": 128,
+          "success": 98,
+          "invalid": 0,
+          "return": 22.018348693847656
+        },
+        {
+          "seed": 1107,
+          "blank": true,
+          "worlds": 128,
+          "success": 0,
+          "invalid": 0,
+          "return": 4.412492752075195
+        },
+        {
+          "seed": 3919,
+          "blank": false,
+          "worlds": 128,
+          "success": 103,
+          "invalid": 0,
+          "return": 21.565845489501953
+        },
+        {
+          "seed": 3919,
+          "blank": true,
+          "worlds": 128,
+          "success": 0,
+          "invalid": 0,
+          "return": 4.421257972717285
+        }
+      ]
+    }
+  ]
+}

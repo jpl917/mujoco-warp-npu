@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "device": "npu:0",
+    "backend": "spatialrt",
+    "worlds": 128,
+    "size": 128,
+    "graph": true,
+    "seed": 913
+  },
+  "valid": 128,
+  "success": 128,
+  "invalid": 0,
+  "max_valid_error_m": 0.0002756760222837329
+}
