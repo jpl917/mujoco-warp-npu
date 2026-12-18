@@ -45,7 +45,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("--device", default="npu:0")
-    parser.add_argument("--backend", choices=("tensor", "triton", "spatialrt"))
+    parser.add_argument("--backend", choices=("tensor", "triton", "spatialrt", "lightfield"))
     parser.add_argument("--worlds", type=int, default=256)
     parser.add_argument("--seeds", type=int, nargs="+", default=[913, 1107, 3919])
     parser.add_argument("--studio", action=argparse.BooleanOptionalAction, default=None)
@@ -54,7 +54,11 @@ def main():
     args = parser.parse_args()
     payload = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     if args.backend is None:
-        args.backend = "spatialrt" if payload["env"]["backend"] == "spatialrt" else "tensor"
+        args.backend = (
+            payload["env"]["backend"]
+            if payload["env"]["backend"] in ("spatialrt", "lightfield")
+            else "tensor"
+        )
     cfg = EnvConfig(
         **(
             payload["env"]

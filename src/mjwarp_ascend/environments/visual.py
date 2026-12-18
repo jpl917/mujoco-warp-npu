@@ -85,7 +85,13 @@ class VisualEnv:
         d = make_data(m, config.worlds)
         self.data = d
         self.device = m.device
-        if config.backend == "spatialrt":
+        if config.backend == "lightfield":
+            if config.studio or self.task != "grasp":
+                raise ValueError("Mode B requires the grasp workcell")
+            from ..panda.camera import LightField
+
+            self.camera = LightField(self, config.views, config.size)
+        elif config.backend == "spatialrt":
             if config.studio or self.task != "grasp":
                 raise ValueError("SpatialRT is an independent grasp workcell backend")
             from ..rendering.spatialrt import WorkcellCamera
@@ -130,7 +136,7 @@ class VisualEnv:
         self.state_size = self._state().shape[1]
         self.step_graph = StepGraph(m, d) if config.graph else None
         self.camera_graph = None
-        if config.graph and config.backend != "spatialrt":
+        if config.graph and config.backend not in ("spatialrt", "lightfield"):
             tile = max(1, 2097152 // (len(config.views) * config.size**2))
             if config.studio and config.worlds > tile:
                 from ..rendering.tiled_graph import TiledCameraGraph
@@ -177,7 +183,7 @@ class VisualEnv:
             tint = 1 + 0.22 * self._noise(self.model.ngeom, 3)
             light = 1 + 0.15 * self._noise(1, 1)
             jitter = 0.008 * self._noise(self.camera.views, 3)
-            if self.cfg.backend == "spatialrt":
+            if self.cfg.backend in ("spatialrt", "lightfield"):
                 jitter.zero_()
             friction = self._friction * (1 + 0.2 * self._noise(self.model.ngeom, 1))
             for buf, new in (
@@ -218,6 +224,8 @@ class VisualEnv:
 
     @torch.no_grad()
     def render(self):
+        if self.cfg.backend == "lightfield":
+            return self.camera.capture(self.style)
         if self.camera_graph is not None:
             return self.camera_graph.replay()
         refresh_poses(self.model, self.data)

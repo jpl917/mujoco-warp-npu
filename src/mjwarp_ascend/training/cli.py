@@ -24,7 +24,9 @@ def _parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--task", choices=("servo", "navigation", "grasp"), default="servo")
     p.add_argument("--device", default="npu:0")
-    p.add_argument("--backend", choices=("tensor", "triton", "spatialrt"), default="tensor")
+    p.add_argument(
+        "--backend", choices=("tensor", "triton", "spatialrt", "lightfield"), default="tensor"
+    )
     p.add_argument("--worlds", type=int, default=64)
     p.add_argument("--size", type=int, default=64)
     p.add_argument("--views", nargs="+", default=["main"])
