@@ -1,5 +1,7 @@
 # Panda 多物体抓取和 SpatialRT Mode-B
 
+参见 [0.6.1 画质改进与完整位姿采集](panda-rendering.md)。
+
 版本 0.6.0。项目目录为 212 上的 `/mnt/sfs_turbo/j00610714/mujoco-warp-npu`。以下命令从该目录执行，示例使用物理卡 7，容器内映射为 npu:0。需要 torch_npu、原生 SpatialRT 库和项目虚拟环境，采集预览图另需 Pillow。安装 wheel 后，请把环境变量 `MJW_SPATIALRT_DIR` 指向源码构建的 `build/spatialrt` 绝对路径。每个进程使用一张卡，在同一流中创建和调用相机。
 
 ## 运行

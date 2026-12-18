@@ -15,14 +15,16 @@ from mjwarp_ascend.panda.camera import LightField
 
 @torch.no_grad()
 def record(env, args):
-    camera = LightField(env, args.views, args.size)
+    camera = LightField(env, args.views, args.size, textured=args.textured)
     actions = []
     states = []
+    poses = []
     samples = []
     success = []
     bad = []
     for t in range(400):
         if t % args.stride == 0:
+            poses.append(env.data.qpos.clone())
             frame = camera.capture()
             samples.append(
                 (
@@ -48,6 +50,7 @@ def record(env, args):
         )
     )
     fields.update(
+        qpos=torch.stack(poses, 1),
         qpos_qvel=torch.stack(states, 1),
         action=torch.stack(actions, 1),
         success=torch.stack(success, 1),
@@ -65,6 +68,7 @@ def record(env, args):
         data.update(
             instruction=np.array(instruction),
             K=np.array(intrinsics, np.float32),
+            image_dt_s=np.array(0.01 * args.stride),
             image_step=np.arange(0, 400, args.stride),
             views=np.array(args.views),
             dt_s=np.array(0.01),
@@ -99,6 +103,7 @@ def record(env, args):
         size=args.size,
         stride=args.stride,
         dt_s=0.01,
+        textured=args.textured,
         source="scripted IK with privileged task and slot",
         episodes=rows,
     )
@@ -121,6 +126,9 @@ def main():
     p.add_argument("--views", nargs="+", default=["main", "wrist", "free"])
     p.add_argument("--seed", type=int, default=4171)
     p.add_argument("--size", type=int, default=96)
+    p.add_argument(
+        "--textured", action="store_true", help="Use YCB surface colors and soft tabletop shadows"
+    )
     p.add_argument("--stride", type=int, default=10)
     args = p.parse_args()
     if args.stride < 1 or args.stride > 100 or 400 % args.stride or args.worlds < 1:

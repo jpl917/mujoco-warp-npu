@@ -84,7 +84,7 @@ for b in base.iter("body"):
     )
 hand = base.find(".//body[@name='hand']")
 sub(hand, "site", name="tcp", pos="0 0 .101", size=".002")
-sub(hand, "camera", name="wrist", pos=".065 0 -.012", xyaxes="0 1 0 1 0 .49", fovy="84")
+sub(hand, "camera", name="wrist", pos=".105 0 .032", xyaxes="0 1 0 1 0 .905172414", fovy="78")
 for name, y, half, mass in [
     ("FoamBrick", -0.155, ".0388 .0256 .0261", ".028"),
     ("GelatinBox", 0, ".0448 .015 .0365", ".097"),

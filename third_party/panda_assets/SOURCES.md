@@ -39,3 +39,5 @@ blender -b --factory-startup --python-exit-code 1 --python tools/bake_lab.py
 
 Ship panda.xml, panda.npz and lab.npz. The six intermediate face images
 are unnecessary at runtime. Preserve the notices when redistributing.
+
+The optional ycb_maps.npz contains object-space color lookups derived from the same three textured YCB meshes. See docs/panda-rendering.md for the bake and replay commands.

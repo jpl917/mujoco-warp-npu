@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mjwarp-ascend"
-version = "0.6.0"
+version = "0.6.1"
 description = "Batched MuJoCo Warp rigid-body stages ported to Ascend with PyTorch"
 readme = "README.md"
 requires-python = ">=3.11"

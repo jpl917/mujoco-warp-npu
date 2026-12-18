@@ -45,7 +45,7 @@
                         <geom type="box" name="finger_joint2_pad" pos="0 .005 .042" size=".010 .005 .012" contype="2" conaffinity="5" />
                       </body>
                       <site name="tcp" pos="0 0 .101" size=".002" />
-                      <camera name="wrist" pos=".065 0 -.012" xyaxes="0 1 0 1 0 .49" fovy="84" />
+                      <camera name="wrist" pos=".105 0 .032" xyaxes="0 1 0 1 0 .905172414" fovy="78" />
                     </body>
                   </body>
                 </body>

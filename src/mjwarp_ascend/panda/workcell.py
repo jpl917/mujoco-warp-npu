@@ -62,7 +62,10 @@ def paths():
     tracks = []
     for task in range(6):
         obj = task % 3
-        z = (0.026, 0.035, 0.049)[obj]
+        # The palm extends 66 mm below the flange, leaving only 35 mm
+        # between the pad centre and the underside of the hand.
+        z = (0.026, 0.045, 0.074)[obj]
+        carry = (0.18, 0.19, 0.205)[obj]
         gap = (0.016, 0.005, 0.023)[obj]
         for y in (-0.155, 0.0, 0.155):
             q = home.copy()
@@ -73,9 +76,9 @@ def paths():
                 (115, 0.49, z, 0.039),
                 (142, 0.49, z, gap),
                 (155, 0.49, z, gap),
-                (215, 0.49, 0.18, gap),
-                (235, 0.49, 0.18, gap),
-                (284, 0.625, 0.18, gap),
+                (215, 0.49, carry, gap),
+                (235, 0.49, carry, gap),
+                (284, 0.625, carry, gap),
                 (330, 0.625, z + 0.004, gap),
                 (355, 0.625, z + 0.004, 0.039),
                 (400, 0.625, 0.18, 0.039),

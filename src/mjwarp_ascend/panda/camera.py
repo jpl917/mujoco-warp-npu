@@ -17,6 +17,7 @@ from ..rendering.observations import Appearance, VisualFrame
 from ..rendering.poses import refresh_poses
 from ..rendering.spatialrt import _native
 from ..rendering.spatialrt.mesh import workcell_mesh
+from .materials import ObjectMaterials
 from .workcell import OBJECTS, ROOT
 
 LINKS = tuple(f"link{i}" for i in range(8)) + ("hand", "left_finger", "right_finger") + OBJECTS
@@ -73,7 +74,7 @@ def chunks(panda=True):
         total = 0
         for name in LINKS:
             arrays = [archive[name + "_" + k] for k in ("pos", "normal", "color", "face")]
-            if total + len(arrays[-1]) > 1000:
+            if batch and (name in OBJECTS or total + len(arrays[-1]) > 1000):
                 yield pack(batch)
                 total = 0
                 batch = []
@@ -97,7 +98,7 @@ def pack(batch):
 class LightField:
     """Batched named cameras plus one optional free viewpoint shared across a batch."""
 
-    def __init__(self, env, views=("main", "wrist"), size=128):
+    def __init__(self, env, views=("main", "wrist"), size=128, *, textured=False):
         self.data = env.data
         self.model = env.model
         self.device = env.device
@@ -116,6 +117,9 @@ class LightField:
         if self.batch > 65535:
             raise ValueError("batch too large")
         self.panda = mujoco.mj_name2id(env.host, mujoco.mjtObj.mjOBJ_BODY, "hand") >= 0
+        if textured and not self.panda:
+            raise ValueError("YCB color maps require PandaEnv")
+        self.materials = ObjectMaterials(env.host, self.device) if textured else None
         self._gb, device = _native()
         if device != self.device.index or device != torch.npu.current_device():
             raise ValueError("select the target NPU before constructing the camera")
@@ -151,7 +155,10 @@ class LightField:
             self.wood = tensor(z["bench"].reshape(-1, 3).astype(np.float16))
         self.blue = tensor(np.array([0.06, 0.35, 0.72], np.float32))
         self.groups = []
+        self.object_layers = {}
         for names, (p, n, c, link_ids, f) in chunks(self.panda):
+            if names[0] in OBJECTS:
+                self.object_layers[len(self.groups)] = OBJECTS.index(names[0])
             p *= (-100, 100, 100)
             n[:, 0] *= -1
             ids = tensor(np.asarray([env.host.body(k).id for k in names], np.int64))
@@ -287,11 +294,17 @@ class LightField:
         if self.panda:
             stripe = ((x - 0.145).abs() < 0.055) & (y.abs() < 0.27)
             rgb = torch.where(stripe[..., None], self.blue, rgb)
+        if self.materials is not None:
+            rgb = self.materials.desk(rgb, points, self.data)
         color = torch.where(desk[..., None], rgb, bg[..., :3].float())
         depth = torch.where(desk, distance, bg[..., 3].float())
-        for layer in layers:
+        for i, layer in enumerate(layers):
             hit = (layer[..., 3] > 0) & (layer[..., 3] < depth)
-            color = torch.where(hit[..., None], layer[..., :3].float(), color)
+            if self.materials is not None and i in self.object_layers:
+                surface = self.materials.shade(self.object_layers[i], self.data, eye, ray, layer)
+            else:
+                surface = layer[..., :3].float()
+            color = torch.where(hit[..., None], surface, color)
             depth = torch.where(hit, layer[..., 3].float(), depth)
         return (color.clamp(0, 1) * 255).round().byte().permute(0, 3, 1, 2), depth
 
