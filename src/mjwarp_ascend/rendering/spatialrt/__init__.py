@@ -12,6 +12,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from ...camera import DEFAULT_IMAGE_SIZE
 from ..observations import Appearance, Imager, VisualFrame
 from .mesh import workcell_mesh
 
@@ -83,7 +84,7 @@ def link_poses(xpos, qpos, indices):
 class WorkcellCamera(Imager):
     """Fixed cameras with independent intrinsics, sharing one dynamic proxy across worlds."""
 
-    def __init__(self, host, views, size, *, device, worlds):
+    def __init__(self, host, views, size=DEFAULT_IMAGE_SIZE, *, device, worlds):
         if device.type != "npu" or size % 16 or not 32 <= size <= 512:
             raise ValueError("SpatialRT requires Ascend and size 32..512 divisible by 16")
         if not views or not set(views) <= CAMERAS.keys() or len(set(views)) != len(views):

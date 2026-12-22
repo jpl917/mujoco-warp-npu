@@ -169,8 +169,9 @@ def configure(a):
     s.cycles.use_animated_seed = False
     s.render.use_persistent_data = True
     s.render.resolution_percentage = 100
-    s.render.resolution_x = a.width
-    s.render.resolution_y = a.width * 3 // 4
+    # Blender runs without the training package. Preserve legacy 4:3 width overrides.
+    s.render.resolution_x = 384 if a.width is None else a.width
+    s.render.resolution_y = 384 if a.width is None else a.width * 3 // 4
     s.world = bpy.data.worlds.new("Studio")
     s.world.color = (0.11, 0.13, 0.15)
     s.view_settings.exposure = -0.55
@@ -297,7 +298,7 @@ if __name__ == "__main__":
     p.add_argument("assets", type=Path)
     p.add_argument("poses", type=Path)
     p.add_argument("out", type=Path)
-    p.add_argument("--width", type=int, default=768)
+    p.add_argument("--width", type=int, help="Override 384x384 with a 4:3 image of this width")
     p.add_argument("--samples", type=int, default=12)
     p.add_argument("--device", choices=("CPU", "CUDA", "OPTIX"), default="CPU")
     p.add_argument("--frames", nargs="+", type=int)

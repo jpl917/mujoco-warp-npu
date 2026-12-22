@@ -21,8 +21,9 @@ def encode(args):
     count = len(list(root.glob("main-*.npz")))
     w, h = Image.open(root / "main-0000.png").size
     W, H = w * 2 + 36, h * 2 + 164
-    font = ImageFont.truetype(args.font, 28)
-    sub = ImageFont.truetype(args.font, 21)
+    scale = min(1.0, w / 768)
+    font = ImageFont.truetype(args.font, max(1, round(28 * scale)))
+    sub = ImageFont.truetype(args.font, max(1, round(21 * scale)))
     ink = "#EFF5FA"
     green = "#79E6C6"
     proxy = target / "panda-hq-rgbd.mp4"
@@ -132,14 +133,17 @@ def encode(args):
                         anchor="lm",
                     )
                     pen.text(
-                        (x + w - 390, h + 87),
+                        (x + w - round(390 * scale), h + 87),
                         f"近   {low:.2f} m",
                         fill=ink,
                         font=sub,
                         anchor="rm",
                     )
                     grad = colormap(np.linspace(low, high, 245)[None, :], low, high)
-                    bg.paste(grad.resize((245, 14)), (x + w - 374, h + 80))
+                    bg.paste(
+                        grad.resize((max(1, round(245 * scale)), 14)),
+                        (x + w - round(374 * scale), h + 80),
+                    )
                     pen.text(
                         (x + w - 6, h + 87),
                         f"{high:.2f} m   远",

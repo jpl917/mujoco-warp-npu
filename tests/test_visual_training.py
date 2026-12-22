@@ -9,6 +9,7 @@ import torch
 
 from mjwarp_ascend.environments import EnvConfig, VisualEnv
 from mjwarp_ascend.training import PPO, PPOConfig
+from mjwarp_ascend.training.cli import _parser
 from mjwarp_ascend.training.demonstrations import grasp_teacher
 from mjwarp_ascend.training.ppo import advantages
 from mjwarp_ascend.training.rgbd_grasp import locate_ball
@@ -21,6 +22,11 @@ def make(task="servo", **kwargs):
 
 
 class TrainingTest(unittest.TestCase):
+    def test_image_size(self):
+        self.assertEqual(EnvConfig().size, 384)
+        self.assertEqual(_parser().parse_args([]).size, 384)
+        self.assertEqual(_parser().parse_args(["--size", "64"]).size, 64)
+
     def test_bootstrap(self):
         reward = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
         values = torch.ones_like(reward)

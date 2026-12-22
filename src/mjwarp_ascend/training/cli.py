@@ -14,6 +14,7 @@ from pathlib import Path
 import torch
 from torch import distributed as dist
 
+from ..camera import DEFAULT_IMAGE_SIZE
 from ..environments import EnvConfig, VisualEnv
 from ..model import resolve_device
 from .demonstrations import pretrain
@@ -28,7 +29,7 @@ def _parser():
         "--backend", choices=("tensor", "triton", "spatialrt", "lightfield"), default="tensor"
     )
     p.add_argument("--worlds", type=int, default=64)
-    p.add_argument("--size", type=int, default=64)
+    p.add_argument("--size", type=int, default=DEFAULT_IMAGE_SIZE)
     p.add_argument("--views", nargs="+", default=["main"])
     p.add_argument("--studio", action="store_true", help="use the detailed task renderer")
     p.add_argument("--graph", action="store_true")

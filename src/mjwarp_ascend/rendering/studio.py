@@ -11,6 +11,7 @@ import numpy as np
 import torch
 from torch import Tensor
 
+from ..camera import DEFAULT_IMAGE_SIZE
 from .observations import Appearance, Imager, VisualFrame
 
 
@@ -82,7 +83,7 @@ def _vec(mask, a, b):
 class StudioCamera:
     """Batched RGB-D for the bundled axis-aligned workcells and mobile robot."""
 
-    def __init__(self, host, xml, task, views, size, *, device, backend):
+    def __init__(self, host, xml, task, views, size=DEFAULT_IMAGE_SIZE, *, device, backend):
         if task not in ("grasp", "navigation", "servo"):
             raise ValueError("studio requires a packaged task")
         self.task = task

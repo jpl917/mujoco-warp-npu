@@ -4,6 +4,8 @@
 
 ## 使用方式
 
+每路默认输出 384×384。可通过构造参数 `size` 或基准命令的 `--sizes` 覆盖。SpatialRT 的几何绘制、纹理采样和颜色合成在昇腾 NPU 上运行。`capture()` 返回设备张量，只有显式调用 `.cpu()` 才会把画面传到主机。
+
 安装包中包含 Python 模块。使用源码中的 `scripts/build-spatialrt.sh` 构建原生库。使用已安装的 wheel 时，设置 `MJW_SPATIALRT_DIR` 为构建目录的绝对路径。进程启动前设置 `TASK_QUEUE_ENABLE=0`，每进程使用一张卡。
 
 ```python
@@ -11,7 +13,7 @@ from mjwarp_ascend.panda import PandaEnv
 from mjwarp_ascend.panda.live import LiveCamera
 
 with PandaEnv(1, device="npu:0") as env:
-    with LiveCamera(env, ("free", "wrist"), size=256, textured=True) as cam:
+    with LiveCamera(env, ("free", "wrist"), textured=True) as cam:
         cam.set_view((0.85, -0.56, 0.45), (0.52, -0.075, 0.13))
         for step in range(400):
             if step % 4 == 0:
@@ -47,14 +49,14 @@ bash scripts/run-212.sh 6 env TASK_QUEUE_ENABLE=0 python tools/record_panda.py a
 在创建计算图时选择输出格式。默认保留 RGB-D 接口。仅需要颜色时，使用以下方式获取 NPU 上的 `torch.uint8` 张量，形状为 `[环境数, 视角数, 3, 高, 宽]`。下一次采集会覆盖同一缓冲区。普通模式也可以调用 `LightField.capture(rgb_only=True)`。
 
 ```python
-with LiveCamera(env, ("free", "wrist"), size=512, rgb_only=True) as cam:
+with LiveCamera(env, ("free", "wrist"), rgb_only=True) as cam:
     rgb = cam.capture()
 ```
 
 渲染内部保留遮挡和纹理采样所需的深度，仅跳过最终深度合成、辅助输出打包与回传。双相机每个时刻计为一帧。复测时使用同一个包含 `qpos` 的轨迹文件，去掉 `--rgb-only` 即可测量默认输出。
 
 ```bash
-TASK_QUEUE_ENABLE=0 python tools/benchmark_live.py episode.npz --stride 4 --sizes 128 256 512 --rgb-only
+TASK_QUEUE_ENABLE=0 python tools/benchmark_live.py episode.npz --stride 4 --rgb-only
 ```
 
 在 212 单卡 910B3 上使用标准纹理场景，按 RGB-D、RGB、RGB、RGB-D 的顺序交替回放，每轮 100 个姿态。每项统计 200 次同步采集。三种分辨率在 100 个姿态上的双路 RGB 与默认模式逐像素相同。下表不含物理步进、编码和网络传输，回传终点为服务器内存。

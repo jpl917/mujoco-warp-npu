@@ -7,6 +7,7 @@ import time
 
 import torch
 
+from mjwarp_ascend.camera import DEFAULT_IMAGE_SIZE
 from mjwarp_ascend.environments import EnvConfig, VisualEnv
 from mjwarp_ascend.model import resolve_device
 
@@ -45,7 +46,7 @@ def run(size, worlds, steps):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--worlds", type=int, nargs="+", default=[128, 512])
-    p.add_argument("--size", type=int, nargs="+", default=[64, 128])
+    p.add_argument("--size", type=int, nargs="+", default=[DEFAULT_IMAGE_SIZE])
     p.add_argument("--steps", type=int, default=10)
     args = p.parse_args()
     if args.steps < 1:

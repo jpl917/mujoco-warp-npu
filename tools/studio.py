@@ -8,6 +8,7 @@ from pathlib import Path
 
 import torch
 
+from mjwarp_ascend.camera import DEFAULT_IMAGE_SIZE
 from mjwarp_ascend.environments import EnvConfig, VisualEnv
 from mjwarp_ascend.model import resolve_device
 
@@ -90,7 +91,7 @@ def main():
     parser.add_argument("--backend", choices=("triton", "tensor"), default="triton")
     parser.add_argument("--graph", action="store_true")
     parser.add_argument("--seed", type=int, default=372)
-    parser.add_argument("--size", type=int, default=64)
+    parser.add_argument("--size", type=int, default=DEFAULT_IMAGE_SIZE)
     parser.add_argument("--steps", type=int, default=3)
     parser.add_argument("--worlds", nargs="+", type=int, default=[128, 512, 1024])
     parser.add_argument("--tasks", nargs="+", choices=TASKS, default=["navigation"])

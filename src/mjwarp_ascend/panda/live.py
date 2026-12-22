@@ -5,11 +5,12 @@ import struct
 
 import torch
 
+from ..camera import DEFAULT_IMAGE_SIZE
 from .camera import LightField
 
 
 class _GraphRenderer(LightField):
-    def __init__(self, env, views=("main", "wrist"), size=128, *, textured=True):
+    def __init__(self, env, views=("main", "wrist"), size=DEFAULT_IMAGE_SIZE, *, textured=True):
         super().__init__(env, views, size, textured=textured)
         if self.queue:
             raise ValueError("Start the process with TASK_QUEUE_ENABLE=0")
@@ -121,7 +122,15 @@ class LiveCamera:
     """
 
     @torch.no_grad()
-    def __init__(self, env, views=("main", "wrist"), size=256, *, textured=True, rgb_only=False):
+    def __init__(
+        self,
+        env,
+        views=("main", "wrist"),
+        size=DEFAULT_IMAGE_SIZE,
+        *,
+        textured=True,
+        rgb_only=False,
+    ):
         if env.device.type != "npu":
             raise ValueError("LiveCamera requires Ascend")
         self.device = env.device

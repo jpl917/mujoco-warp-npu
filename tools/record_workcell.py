@@ -12,6 +12,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+from mjwarp_ascend.camera import DEFAULT_IMAGE_SIZE
 from mjwarp_ascend.environments import EnvConfig, VisualEnv
 from mjwarp_ascend.model import resolve_device
 from mjwarp_ascend.training.demonstrations import grasp_teacher
@@ -105,7 +106,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--worlds", type=int, default=8)
-    parser.add_argument("--size", type=int, default=128)
+    parser.add_argument("--size", type=int, default=DEFAULT_IMAGE_SIZE)
     parser.add_argument("--seed", type=int, default=4171)
     args = parser.parse_args()
     if args.output.exists() or args.worlds < 1 or not 32 <= args.size <= 512 or args.size % 16:

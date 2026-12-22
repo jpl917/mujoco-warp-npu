@@ -11,7 +11,7 @@ import mujoco
 import numpy as np
 import torch
 
-from ..camera import CameraPose, camera_rays
+from ..camera import DEFAULT_IMAGE_SIZE, CameraPose, camera_rays
 from ..math3d import matvec
 from ..rendering.observations import Appearance, VisualFrame
 from ..rendering.poses import refresh_poses
@@ -98,7 +98,7 @@ def pack(batch):
 class LightField:
     """Batched named cameras plus one optional free viewpoint shared across a batch."""
 
-    def __init__(self, env, views=("main", "wrist"), size=128, *, textured=False):
+    def __init__(self, env, views=("main", "wrist"), size=DEFAULT_IMAGE_SIZE, *, textured=False):
         self.data = env.data
         self.model = env.model
         self.device = env.device

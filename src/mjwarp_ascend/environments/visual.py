@@ -10,6 +10,7 @@ import mujoco
 import torch
 from torch import Tensor
 
+from ..camera import DEFAULT_IMAGE_SIZE
 from ..forward import step
 from ..graph import StepGraph
 from ..model import make_data, put_model
@@ -22,7 +23,7 @@ from ..rendering.poses import refresh_poses
 class EnvConfig:
     task: str = "servo"
     worlds: int = 64
-    size: int = 64
+    size: int = DEFAULT_IMAGE_SIZE
     views: tuple[str, ...] = ("main",)
     device: str = "npu:0"
     backend: str = "tensor"

@@ -10,6 +10,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+from mjwarp_ascend.camera import DEFAULT_IMAGE_SIZE
 from mjwarp_ascend.panda import OBJECTS, PandaEnv
 from mjwarp_ascend.panda.camera import LightField
 from mjwarp_ascend.panda.live import LiveCamera
@@ -127,7 +128,7 @@ def main():
     p.add_argument("--worlds", type=int, default=6)
     p.add_argument("--views", nargs="+", default=["main", "wrist", "free"])
     p.add_argument("--seed", type=int, default=4171)
-    p.add_argument("--size", type=int, default=96)
+    p.add_argument("--size", type=int, default=DEFAULT_IMAGE_SIZE)
     p.add_argument(
         "--textured", action="store_true", help="Use YCB surface colors and soft tabletop shadows"
     )

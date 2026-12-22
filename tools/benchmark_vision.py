@@ -10,6 +10,7 @@ from statistics import median
 
 import torch
 
+from mjwarp_ascend.camera import DEFAULT_IMAGE_SIZE
 from mjwarp_ascend.environments import EnvConfig, VisualEnv
 from mjwarp_ascend.model import resolve_device
 from mjwarp_ascend.rendering.graph import CameraGraph
@@ -83,7 +84,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--task", default="navigation", choices=("servo", "navigation", "grasp"))
     p.add_argument("--worlds", nargs="+", default=[128, 512, 1024], type=int)
-    p.add_argument("--size", type=int, default=64)
+    p.add_argument("--size", type=int, default=DEFAULT_IMAGE_SIZE)
     p.add_argument("--views", nargs="+", default=["main", "side"])
     p.add_argument("--seed", type=int, default=194)
     p.add_argument("--steps", type=int, default=5)

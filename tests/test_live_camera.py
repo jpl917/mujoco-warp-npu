@@ -71,14 +71,15 @@ class CameraGraphTests(unittest.TestCase):
     )
     def test_rgb_only(self):
         with PandaEnv(2, DEVICE, graph=False) as env:
-            settings = dict(views=("free", "wrist"), size=128, textured=True)
+            settings = dict(views=("free", "wrist"), textured=True)
             ref = LightField(env, **settings)
             with LiveCamera(env, **settings, rgb_only=True) as cam:
                 for delta in (0.0, 0.25):
                     env.data.qpos[:, 0] += delta
                     expected = ref.capture().rgb
                     rgb = cam.capture()
-                    self.assertEqual(rgb.shape, (2, 2, 3, 128, 128))
+                    self.assertEqual(rgb.device, env.device)
+                    self.assertEqual(rgb.shape, (2, 2, 3, 384, 384))
                     self.assertEqual(rgb.dtype, torch.uint8)
                     torch.testing.assert_close(rgb, expected, rtol=0, atol=0)
                     torch.testing.assert_close(ref.capture(rgb_only=True), expected, rtol=0, atol=0)

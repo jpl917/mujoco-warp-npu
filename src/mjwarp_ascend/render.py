@@ -17,7 +17,7 @@ import numpy as np
 import torch
 from torch import Tensor
 
-from .camera import CameraPose, camera_rays
+from .camera import DEFAULT_IMAGE_SIZE, CameraPose, camera_rays
 from .math3d import matmul3, matvec, quat_matrix
 from .model import Data, resolve_device
 from .ray import MISS as _MISS
@@ -42,8 +42,8 @@ class Camera:
         self,
         mjm: mujoco.MjModel,
         camera: str | Sequence[str],
-        width: int,
-        height: int,
+        width: int = DEFAULT_IMAGE_SIZE,
+        height: int = DEFAULT_IMAGE_SIZE,
         *,
         device: str | torch.device = "npu:0",
         dtype: torch.dtype = torch.float32,

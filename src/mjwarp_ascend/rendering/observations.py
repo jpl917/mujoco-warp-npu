@@ -9,6 +9,7 @@ import mujoco
 import torch
 from torch import Tensor
 
+from ..camera import DEFAULT_IMAGE_SIZE
 from ..math3d import matmul3, matvec
 from ..model import Data
 from ..ray import MISS
@@ -64,8 +65,8 @@ class Imager(Camera):
         self,
         host: mujoco.MjModel,
         cameras: str | Sequence[str],
-        width: int,
-        height: int,
+        width: int = DEFAULT_IMAGE_SIZE,
+        height: int = DEFAULT_IMAGE_SIZE,
         *,
         device: str | torch.device = "npu:0",
         backend: str = "tensor",

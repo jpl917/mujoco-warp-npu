@@ -13,6 +13,8 @@ from torch import Tensor
 
 from .math3d import cross, matmul3, matvec, quat_matrix
 
+DEFAULT_IMAGE_SIZE = 384
+
 _Mode = mujoco.mjtCamLight
 
 

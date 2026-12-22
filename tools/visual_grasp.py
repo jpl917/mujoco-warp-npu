@@ -5,6 +5,7 @@ import json
 
 import torch
 
+from mjwarp_ascend.camera import DEFAULT_IMAGE_SIZE
 from mjwarp_ascend.environments import EnvConfig, VisualEnv
 from mjwarp_ascend.model import resolve_device
 from mjwarp_ascend.training.demonstrations import grasp_sequence
@@ -17,7 +18,7 @@ def main():
     p.add_argument("--device", default="npu:0")
     p.add_argument("--backend", default="triton")
     p.add_argument("--worlds", type=int, default=128)
-    p.add_argument("--size", type=int, default=64)
+    p.add_argument("--size", type=int, default=DEFAULT_IMAGE_SIZE)
     p.add_argument("--graph", action="store_true")
     p.add_argument("--seed", type=int, default=913)
     a = p.parse_args()

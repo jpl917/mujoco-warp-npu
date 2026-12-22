@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from mjwarp_ascend.camera import DEFAULT_IMAGE_SIZE
 from mjwarp_ascend.panda import PandaEnv
 from mjwarp_ascend.panda.camera import LightField
 from mjwarp_ascend.panda.live import LiveCamera
@@ -85,7 +86,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("episode", type=Path)
     p.add_argument("--device", default="npu:0")
-    p.add_argument("--sizes", type=int, nargs="+", default=[256, 512])
+    p.add_argument("--sizes", type=int, nargs="+", default=[DEFAULT_IMAGE_SIZE])
     p.add_argument("--stride", type=int, default=1)
     p.add_argument("--rgb-only", action="store_true", help="Return and transfer only RGB pixels")
     args = p.parse_args()
