@@ -278,7 +278,7 @@ class LightField:
             self.stream.synchronize()
         return bg, layers
 
-    def _compose(self, eye, axes, name, poses):
+    def _compose(self, eye, axes, name, poses, *, rgb_only=False):
         bg, layers = self._render(camera_angles(eye, axes), poses, self.fov[name])
         ray = matvec(axes[:, None, None], self.rays[name])
         dz = ray[..., 2]
@@ -304,11 +304,14 @@ class LightField:
             else:
                 surface = layer[..., :3].float()
             color = torch.where(hit[..., None], surface, color)
-            depth = torch.where(hit, layer[..., 3].float(), depth)
+            # Intermediate Z remains necessary for visibility, even for RGB.
+            if not rgb_only or i + 1 < len(layers):
+                depth = torch.where(hit, layer[..., 3].float(), depth)
         return (color.clamp(0, 1) * 255).round().byte().permute(0, 3, 1, 2), depth
 
     @torch.no_grad()
-    def capture(self, style=None):
+    def capture(self, style=None, *, rgb_only=False):
+        """Return a VisualFrame, or just a [B,V,3,H,W] byte tensor in RGB mode."""
         if torch.npu.current_stream(self.device).npu_stream != self.stream.npu_stream:
             raise RuntimeError("camera must be used on its creating stream")
         d = self.data
@@ -319,10 +322,13 @@ class LightField:
         results = []
         for name in self.names:
             eye, axes = self.free if name == "free" else self.poses[name].compute(d.xpos, d.xmat)
-            rgb, depth = self._compose(eye, axes, name, poses)
-            results.append((rgb, depth, eye, axes))
-        color, z, eye, axes = (torch.stack(part, 1) for part in zip(*results, strict=True))
+            rgb, depth = self._compose(eye, axes, name, poses, rgb_only=rgb_only)
+            results.append((rgb,) if rgb_only else (rgb, depth, eye, axes))
+        color = torch.stack([part[0] for part in results], 1)
         if style is not None:
             gain = style.tint.mean(dim=1)[:, None, :, None, None]
             color = (color.float() * gain).round().clamp(0, 255).byte()
+        if rgb_only:
+            return color
+        z, eye, axes = (torch.stack([part[i] for part in results], 1) for i in (1, 2, 3))
         return VisualFrame(color, z, torch.full_like(z, -1, dtype=torch.int32), eye, axes)

@@ -112,14 +112,16 @@ class _GraphRenderer(LightField):
 
 
 class LiveCamera:
-    """Graph-backed RGB-D. Borrowed outputs are overwritten on the next capture.
+    """Graph-backed RGB-D or RGB. Borrowed outputs are overwritten on the next capture.
+
+    With rgb_only=True capture returns the uint8 [B,V,3,H,W] tensor directly.
 
     Use on its creating stream, after the environment has allocated stable buffers.
     Use a context manager to release the graph before the device shuts down.
     """
 
     @torch.no_grad()
-    def __init__(self, env, views=("main", "wrist"), size=256, *, textured=True):
+    def __init__(self, env, views=("main", "wrist"), size=256, *, textured=True, rgb_only=False):
         if env.device.type != "npu":
             raise ValueError("LiveCamera requires Ascend")
         self.device = env.device
@@ -132,11 +134,11 @@ class LiveCamera:
         with torch.npu.stream(stream):
             camera = _GraphRenderer(env, views, size, textured=textured)
             for _ in range(3):
-                camera.capture()
+                camera.capture(rgb_only=rgb_only)
             stream.synchronize()
             graph = torch.npu.NPUGraph()
             with torch.npu.graph(graph, stream=stream):
-                self._frame = camera.capture()
+                self._frame = camera.capture(rgb_only=rgb_only)
             stream.synchronize()
         self.owner.wait_stream(stream)
         self._camera = camera

@@ -3,6 +3,7 @@
 import argparse
 import json
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -13,17 +14,19 @@ from mjwarp_ascend.panda.camera import LightField
 from mjwarp_ascend.panda.live import LiveCamera
 
 
-def measure(camera, env, states, download):
+def measure(capture, env, states, download):
     stream = torch.npu.current_stream(env.device)
     for _ in range(5):
-        camera.capture()
+        capture()
     stream.synchronize()
     times = []
     for state in states:
         t = time.perf_counter()
         env.data.qpos[0].copy_(state)
-        frame = camera.capture()
-        if download:
+        frame = capture()
+        if download and isinstance(frame, torch.Tensor):
+            frame.cpu()
+        elif download:
             frame.rgb.cpu()
             frame.depth.cpu()
         stream.synchronize()
@@ -47,13 +50,16 @@ def benchmark(args):
         for size in args.sizes:
             settings = dict(views=("free", "wrist"), size=size, textured=True)
             ref = LightField(env, **settings)
-            with LiveCamera(env, **settings) as live:
+            with LiveCamera(env, rgb_only=args.rgb_only, **settings) as live:
                 for c in (ref, live):
                     c.set_view((0.85, -0.56, 0.45), (0.52, -0.075, 0.13))
                 for idx in np.linspace(0, len(q) - 1, 5, dtype=int):
                     env.data.qpos[0].copy_(states[idx])
                     frame = live.capture()
                     expected = ref.capture()
+                    if args.rgb_only:
+                        torch.testing.assert_close(frame, expected.rgb, rtol=0, atol=0)
+                        continue
                     for key in ("rgb", "depth", "eye", "axes"):
                         torch.testing.assert_close(
                             getattr(frame, key), getattr(expected, key), rtol=0, atol=0
@@ -63,9 +69,12 @@ def benchmark(args):
                         dict(
                             size=size,
                             frames=len(q),
-                            eager=measure(ref, env, states, False),
-                            graph=measure(live, env, states, False),
-                            graph_to_host=measure(live, env, states, True),
+                            rgb_only=args.rgb_only,
+                            eager=measure(
+                                partial(ref.capture, rgb_only=args.rgb_only), env, states, False
+                            ),
+                            graph=measure(live.capture, env, states, False),
+                            graph_to_host=measure(live.capture, env, states, True),
                         )
                     ),
                     flush=True,
@@ -78,6 +87,7 @@ if __name__ == "__main__":
     p.add_argument("--device", default="npu:0")
     p.add_argument("--sizes", type=int, nargs="+", default=[256, 512])
     p.add_argument("--stride", type=int, default=1)
+    p.add_argument("--rgb-only", action="store_true", help="Return and transfer only RGB pixels")
     args = p.parse_args()
     if args.stride < 1:
         p.error("stride must be positive")
