@@ -46,7 +46,7 @@ with PandaEnv(worlds=6, device="npu:0", seed=4171) as env:
 
 英文指令模板为 `Lift the {object} and hold it above the table.` 和 `Move the {object} to the blue strip and release it.`。抬起判据包括目标中心高于 12.5 cm、夹爪闭合程度及速度限制。放置要求之前抬起，之后张开夹爪且目标中心在蓝区内并低速稳定。
 
-`main` 和 `side` 为固定相机，`wrist` 刚性连接手部，`free` 使用 `set_view(eye, target)` 在世界坐标中指定米制位置和注视点，各世界共享自由相机。支持 32 至 256 的正方形分辨率，边长为 16 的倍数。实时 RGB 为 [B,V,3,H,W] 字节，深度为 [B,V,H,W] 米。无分割输出，几何编号填 -1。
+`main` 和 `side` 为固定相机，`wrist` 刚性连接手部，`free` 使用 `set_view(eye, target)` 在世界坐标中指定米制位置和注视点，各世界共享自由相机。支持 32 至 512 的正方形分辨率，边长为 16 的倍数。实时 RGB 为 [B,V,3,H,W] 字节，深度为 [B,V,H,W] 米。无分割输出，几何编号填 -1。
 
 ## 数据契约
 

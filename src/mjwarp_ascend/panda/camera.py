@@ -102,8 +102,8 @@ class LightField:
         self.data = env.data
         self.model = env.model
         self.device = env.device
-        if self.device.type != "npu" or size % 16 or not 32 <= size <= 256:
-            raise ValueError("Mode B requires Ascend and 32..256 pixels divisible by 16")
+        if self.device.type != "npu" or size % 16 or not 32 <= size <= 512:
+            raise ValueError("Mode B requires Ascend and 32..512 pixels divisible by 16")
         if (
             not views
             or len(set(views)) != len(views)
@@ -130,9 +130,8 @@ class LightField:
                 "MJW_SPATIALRT_DIR", Path(__file__).resolve().parents[3] / "build/spatialrt"
             )
         )
-        self._lf = ctypes.CDLL(
-            str(path / "libspatialrt_ascend910b.so")
-        ).spatialrt_ascend_render_lightfield_batch
+        self._library = ctypes.CDLL(str(path / "libspatialrt_ascend910b.so"))
+        self._lf = self._library.spatialrt_ascend_render_lightfield_batch
         self._lf.restype = ctypes.c_int
         self._lf.argtypes = (
             [ctypes.c_void_p] * 15

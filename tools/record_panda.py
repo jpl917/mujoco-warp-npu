@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -11,11 +12,11 @@ from PIL import Image
 
 from mjwarp_ascend.panda import OBJECTS, PandaEnv
 from mjwarp_ascend.panda.camera import LightField
+from mjwarp_ascend.panda.live import LiveCamera
 
 
 @torch.no_grad()
-def record(env, args):
-    camera = LightField(env, args.views, args.size, textured=args.textured)
+def record(env, args, camera):
     actions = []
     states = []
     poses = []
@@ -104,6 +105,7 @@ def record(env, args):
         stride=args.stride,
         dt_s=0.01,
         textured=args.textured,
+        camera_graph=args.camera_graph,
         source="scripted IK with privileged task and slot",
         episodes=rows,
     )
@@ -129,6 +131,11 @@ def main():
     p.add_argument(
         "--textured", action="store_true", help="Use YCB surface colors and soft tabletop shadows"
     )
+    p.add_argument(
+        "--camera-graph",
+        action="store_true",
+        help="Capture the camera on NPU, requires TASK_QUEUE_ENABLE=0",
+    )
     p.add_argument("--stride", type=int, default=10)
     args = p.parse_args()
     if args.stride < 1 or args.stride > 100 or 400 % args.stride or args.worlds < 1:
@@ -137,7 +144,12 @@ def main():
         p.error("reduce the image batch to at most 1 GiB")
     args.output.mkdir(parents=True)
     with PandaEnv(args.worlds, seed=args.seed) as env:
-        record(env, args)
+        cfg = dict(views=args.views, size=args.size, textured=args.textured)
+        context = (
+            LiveCamera(env, **cfg) if args.camera_graph else nullcontext(LightField(env, **cfg))
+        )
+        with context as camera:
+            record(env, args, camera)
 
 
 if __name__ == "__main__":
