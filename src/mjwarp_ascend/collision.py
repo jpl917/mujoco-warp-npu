@@ -131,8 +131,13 @@ def tangents(normal: Tensor, hint: Tensor | None = None) -> tuple[Tensor, Tensor
     return cross(second, normal), second
 
 
-def point_jacobian(kin: Kinematics, body: int, points: Tensor) -> Tensor:
+def point_jacobian(kin: Kinematics, body: int | Tensor, points: Tensor) -> Tensor:
     """Translate body origin Jacobians to instantaneous contact points."""
+    if isinstance(body, Tensor):
+        offset = points - kin.xpos.index_select(1, body).unsqueeze(2)
+        angular = kin.jacr.index_select(1, body).unsqueeze(2).transpose(-2, -1)
+        linear = kin.jacp.index_select(1, body).unsqueeze(2)
+        return linear + cross(angular, offset.unsqueeze(-2)).transpose(-2, -1)
     offset = points - kin.xpos[:, body, None]
     angular = kin.jacr[:, body, None].transpose(-2, -1)
     return kin.jacp[:, body, None] + cross(angular, offset.unsqueeze(-2)).transpose(-2, -1)
@@ -280,3 +285,39 @@ class PrimitivePair:
         gap = length - self._radius_a - self._radius_b
         point = a + normal * (self._radius_a + 0.5 * gap)
         return Manifold(gap, point[:, None], normal[:, None])
+
+
+class BoxPairBatch:
+    """Evaluate box pairs in a single narrow phase, with worlds as the outer axis."""
+
+    def __init__(self, shapes: list[PrimitivePair]):
+        device = shapes[0]._size.device
+        self.a = torch.tensor([s.a for s in shapes], device=device, dtype=torch.long)
+        self.b = torch.tensor([s.b for s in shapes], device=device, dtype=torch.long)
+        self.first = (
+            self.a,
+            torch.stack([s._offset_a for s in shapes]),
+            torch.stack([s._rot_a for s in shapes]),
+            torch.stack([s._size_a for s in shapes]),
+        )
+        self.second = (
+            self.b,
+            torch.stack([s._offset_b for s in shapes]),
+            torch.stack([s._rot_b for s in shapes]),
+            torch.stack([s._size for s in shapes]),
+        )
+
+    def collide(self, kin: Kinematics) -> tuple[Manifold, Tensor]:
+        def pose(body, offset, local, size):
+            rotation = kin.xmat.index_select(1, body)
+            center = kin.xpos.index_select(1, body) + matvec(rotation, offset)
+            return (
+                center.flatten(0, 1),
+                matmul3(rotation, local).flatten(0, 1),
+                size.expand(center.shape).flatten(0, 1),
+            )
+
+        contact = box_box(*pose(*self.first), *pose(*self.second))
+        points = contact.point.unflatten(0, (-1, self.a.numel()))
+        jac = point_jacobian(kin, self.b, points) - point_jacobian(kin, self.a, points)
+        return contact, jac.flatten(0, 1)

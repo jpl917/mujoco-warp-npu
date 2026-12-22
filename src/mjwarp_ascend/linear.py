@@ -6,7 +6,7 @@ import torch
 from torch import Tensor
 
 
-def solve_spd(matrix: Tensor, rhs: Tensor) -> Tensor:
+def solve_spd(matrix: Tensor, rhs: Tensor, *, fused: bool = False) -> Tensor:
     """Solve A x = b using symmetric elimination across independent worlds.
 
     A is positive definite with shape (worlds, n, n). The right hand side
@@ -15,20 +15,27 @@ def solve_spd(matrix: Tensor, rhs: Tensor) -> Tensor:
     Nonpositive pivots indicate singular dynamics and propagate NaN to the
     affected worlds, detectable by Data.invalid(), without biasing healthy ones.
     """
-    return _eliminate(matrix, rhs, symmetric=True)
+    return _eliminate(matrix, rhs, symmetric=True, fused=fused)
 
 
-def solve_implicit(matrix: Tensor, rhs: Tensor) -> Tensor:
+def solve_implicit(matrix: Tensor, rhs: Tensor, *, fused: bool = False) -> Tensor:
     """No-pivot LU for the generally nonsymmetric implicit velocity system."""
-    return _eliminate(matrix, rhs, symmetric=False)
+    return _eliminate(matrix, rhs, symmetric=False, fused=fused)
 
 
-def _eliminate(matrix: Tensor, rhs: Tensor, symmetric: bool) -> Tensor:
+def _eliminate(matrix: Tensor, rhs: Tensor, symmetric: bool, fused: bool) -> Tensor:
     n = matrix.shape[-1]
     if matrix.ndim != 3 or matrix.shape[-2] != n or n < 1:
         raise ValueError("expected a nonempty batch of square matrices")
     if rhs.ndim not in (2, 3) or rhs.shape[:2] != matrix.shape[:2]:
         raise ValueError("rhs must have shape (worlds, n) or (worlds, n, k)")
+
+    if fused:
+        if matrix.device.type != "npu":
+            raise ValueError("Fused elimination requires Ascend")
+        from .fused_linear import solve
+
+        return solve(matrix, rhs, symmetric=symmetric)
 
     vector = rhs.ndim == 2
     b = rhs.unsqueeze(-1) if vector else rhs

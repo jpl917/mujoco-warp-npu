@@ -44,13 +44,15 @@ def _forward(m: Model, d: Data, *, observe: bool = True, inverse: bool = False) 
         d.ten_velocity.copy_(matvec(k.ten_J, d.qvel))
     passive, actuator, local, rate = m.forces.evaluate(d.qpos, d.qvel, d.ctrl, d.act, k)
     smooth_force = passive + actuator + _applied(m, d, k) - k.bias
-    smooth_acc = solve_spd(k.mass, smooth_force)
+    smooth_acc = solve_spd(k.mass, smooth_force, fused=m.fused_solve)
     if inverse:
         constraint = m.constraints.force(k, d.qpos, d.qvel, d.qacc, d.geom_friction, d.eq_active)
         d.qfrc_constraint.copy_(constraint)
         d.qfrc_inverse.copy_(matvec(k.mass, d.qacc) + k.bias - passive - constraint)
     elif m.constraints.active:
-        acc = m.constraints.solve(k, d.qpos, d.qvel, smooth_acc, d.geom_friction, d.eq_active)
+        acc = m.constraints.solve(
+            k, d.qpos, d.qvel, smooth_acc, d.geom_friction, d.eq_active, fused_solve=m.fused_solve
+        )
         d.qfrc_constraint.copy_(matvec(k.mass, acc - smooth_acc))
         d.qacc.copy_(acc)
     else:
@@ -141,9 +143,9 @@ def _advance(
         derivative = m.forces.velocity_derivative(d.qpos, d.qvel, d.ctrl, d.act, k)
         if m.integrator == integ.mjINT_IMPLICIT:
             derivative = derivative - m.dynamics.bias_derivative(d.qpos, d.qvel)
-        acc = solve_implicit(k.mass - dt * derivative, matvec(k.mass, acc))
+        acc = solve_implicit(k.mass - dt * derivative, matvec(k.mass, acc), fused=m.fused_solve)
     elif m.damping_matrix is not None:
-        acc = solve_spd(k.mass + m.damping_matrix, matvec(k.mass, acc))
+        acc = solve_spd(k.mass + m.damping_matrix, matvec(k.mass, acc), fused=m.fused_solve)
     velocity = d.qvel + dt * acc
     return (
         m.dynamics.integrate(d.qpos, velocity, dt),

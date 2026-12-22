@@ -228,7 +228,7 @@ def box_box(
     # Prefer a face manifold over a numerically indistinguishable edge witness.
     face_gap, face_id = gaps[:, :6].max(-1, keepdim=True)
     edge_gap, edge_id = edge_gaps.max(-1, keepdim=True)
-    edge = edge_gap > face_gap + eps * (size_a.sum() + size_b.sum())
+    edge = edge_gap > face_gap + eps * (size_a.sum(-1, keepdim=True) + size_b.sum(-1, keepdim=True))
     winner = torch.where(edge, edge_id + 6, face_id)
     n = select(directions, winner)[:, 0] * signed_unit(torch.gather(delta, 1, winner))
 

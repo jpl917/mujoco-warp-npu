@@ -73,6 +73,7 @@ class Model:
     forces: Forces
     constraints: ContactSolver
     damping_matrix: Tensor | None
+    fused_solve: bool = False
 
 
 def _validate(m: mujoco.MjModel) -> None:
@@ -96,12 +97,15 @@ def put_model(
     device: str | torch.device = "npu:0",
     dtype: torch.dtype = torch.float32,
     iterations: int = 8,
+    fused_solve: bool = False,
 ) -> Model:
     """Compile a supported MuJoCo model. All model-dependent branching happens here."""
     _validate(mjm)
     if type(iterations) is not int or iterations < 1:
         raise ValueError("iterations must be a positive integer")
     target = resolve_device(device, dtype)
+    if fused_solve and (target.type != "npu" or dtype != torch.float32 or mjm.nv > 32):
+        raise ValueError("Fused elimination requires FP32 Ascend and at most 32 velocities")
     forces = Forces(mjm, target, dtype)
     sensors = None
     if mjm.nsensor and not mjm.opt.disableflags & int(mujoco.mjtDisableBit.mjDSBL_SENSOR):
@@ -131,6 +135,7 @@ def put_model(
     }
     keys = {k: tensor(getattr(mjm, "key_" + v)) for k, v in keyfields.items()} if mjm.nkey else {}
     return Model(
+        fused_solve=fused_solve,
         device=target,
         dtype=dtype,
         nq=mjm.nq,

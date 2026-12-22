@@ -25,8 +25,23 @@ class Cone:
     weight: Tensor  # [B,points,1]
     mu2: Tensor  # [B or 1,1,1]
 
+    groups: int = 1
+
+    def _per_pair(self, x: Tensor) -> Tensor:
+        if self.groups == 1:
+            return x
+        return x[:, None].expand(-1, self.groups, -1).flatten(0, 1)
+
+    def accumulate(self, base: Tensor, terms: Tensor) -> Tensor:
+        """Preserve pair order and rounding of the original FP32 solver."""
+        if self.groups == 1:
+            return base + terms
+        for term in terms.unflatten(0, (-1, self.groups)).unbind(1):
+            base = base + term
+        return base
+
     def residual(self, acc: Tensor) -> Tensor:
-        return matvec(self.jac, acc[:, None]) - self.reference
+        return matvec(self.jac, self._per_pair(acc)[:, None]) - self.reference
 
     def _terms(self, r: Tensor, trial: bool):
         n, t = r[..., :1], r[..., 1:]
@@ -66,7 +81,7 @@ class Cone:
         return gradient, hessian
 
     def slope(self, r: Tensor, delta: Tensor, trial: Tensor) -> Tensor:
-        along = matvec(self.jac, delta[:, None])
+        along = matvec(self.jac, self._per_pair(delta)[:, None])
         point = r[:, None] + trial[:, None, None] * along[:, None]
         deriv = self._terms(point, True)[0]
         return (deriv * along[:, None]).sum(dim=(-1, -2))

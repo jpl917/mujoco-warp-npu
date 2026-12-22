@@ -5,6 +5,7 @@ from __future__ import annotations
 import atexit
 import weakref
 from functools import lru_cache
+from importlib.util import find_spec
 from pathlib import Path
 
 import mujoco
@@ -99,13 +100,21 @@ def paths():
 
 
 class PandaEnv:
-    """One instruction per world. Advance with [B,8] absolute joint/finger targets at 100 Hz."""
+    """Advance [B,8] absolute joint/finger targets at 100 Hz of simulation time.
 
-    def __init__(self, worlds=6, device="npu:0", *, graph=True, seed=4171):
+    Automatic selection enables fused linear solves on Ascend when Triton is
+    installed. Set fused_solve=False for the portable tensor implementation.
+    """
+
+    def __init__(
+        self, worlds=6, device="npu:0", *, graph=True, seed=4171, fused_solve: bool | None = None
+    ):
         if type(worlds) is not int or worlds < 1:
             raise ValueError("positive world count required")
         self.host = mujoco.MjModel.from_xml_path(str(ROOT / "panda.xml"))
-        self.model = put_model(self.host, device=device, iterations=8)
+        if fused_solve is None:
+            fused_solve = str(device).startswith("npu") and find_spec("triton") is not None
+        self.model = put_model(self.host, device=device, iterations=8, fused_solve=fused_solve)
         self.data = make_data(self.model, worlds)
         self.device = self.model.device
         self.rng = np.random.default_rng(seed)

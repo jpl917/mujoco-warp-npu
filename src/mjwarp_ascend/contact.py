@@ -15,7 +15,7 @@ import torch
 from torch import Tensor
 
 from .cg import conjugate_direction, secant_step
-from .collision import PrimitivePair, candidates, point_jacobian, tangents
+from .collision import BoxPairBatch, PrimitivePair, candidates, point_jacobian, tangents
 from .collision_math import Manifold
 from .cone import Cone
 from .dynamics import Kinematics
@@ -82,6 +82,17 @@ class _Response:
         target = -(self.k * imp * gap).unsqueeze(-1) - self.b * matvec(jac, vel[:, None])
         weights = weight.unsqueeze(-1).expand_as(target)
         return _Rows(jac.flatten(1, 2), target.flatten(1), weights.flatten(1))
+
+    def cone(self, jac, gap, inv, vel, mu2, friction_b=None, *, groups=1) -> Cone:
+        imp = self.impedance(gap)
+        speed = matvec(jac, vel[:, None])
+        damping = self.b if friction_b is None else friction_b
+        ref = torch.cat(
+            ((-self.k * imp * gap)[..., None] - self.b * speed[..., :1], -damping * speed[..., 1:]),
+            -1,
+        )
+        weight = (gap < 0) * ((1 - imp) * inv / imp).clamp_min(1e-15).reciprocal()
+        return Cone(jac, ref, weight[..., None], mu2, groups)
 
 
 class _Pair:
@@ -184,19 +195,9 @@ class _Pair:
         base = normal.unsqueeze(2)
         if self.elliptic:
             jac = torch.cat((base, tangent), 2)
-            r = self.response
-            imp = r.impedance(gap)
-            speed = matvec(jac, vel[:, None])
-            friction_b = self.friction_b if self.friction_b is not None else r.b
-            ref = torch.cat(
-                (
-                    (-r.k * imp * gap)[..., None] - r.b * speed[..., :1],
-                    -friction_b * speed[..., 1:],
-                ),
-                -1,
+            return self.response.cone(
+                jac, gap, self.inv, vel, slide_u.square() / self.ratio, self.friction_b
             )
-            weight = (gap < 0) * ((1 - imp) * self.inv / imp).clamp_min(1e-15).reciprocal()
-            return Cone(jac, ref, weight[..., None], slide_u.square() / self.ratio)
         pyramid = torch.cat((base + tangent, base - tangent), 2)
         # Pyramidal R matches the friction impedance of the elliptic formulation.
         mu2 = slide_u.squeeze(-1).square()
@@ -247,6 +248,40 @@ class _Pair:
             force,
             torque,
             u,
+        )
+
+
+class _BoxContacts:
+    """Pack uniform three-dimensional elliptic box contacts without culling pairs."""
+
+    def __init__(self, pairs: list[_Pair], basis: Tensor):
+        self.shapes = BoxPairBatch([p.shape for p in pairs])
+        self.count = len(pairs)
+        self.i = torch.tensor([p.i for p in pairs], device=basis.device, dtype=torch.long)
+        self.j = torch.tensor([p.j for p in pairs], device=basis.device, dtype=torch.long)
+        self.response = pairs[0].response
+        self.ratio = pairs[0].ratio
+        self.inv = basis.new_tensor([p.inv for p in pairs])
+        self.margin = basis.new_tensor([p.margin for p in pairs])
+
+    def rows(self, kin: Kinematics, vel: Tensor, friction: Tensor) -> Cone:
+        worlds = vel.shape[0]
+        contact, jac = self.shapes.collide(kin)
+        gap = contact.gap - self.margin.expand(worlds, -1).reshape(-1, 1)
+        jt = jac.transpose(-2, -1)
+        normal = matvec(jt, contact.normal)
+        u, v = tangents(contact.normal)
+        slide = friction[..., 0]
+        mu = (
+            torch.maximum(slide.index_select(1, self.i), slide.index_select(1, self.j))
+            .clamp_min(1e-5)
+            .reshape(-1, 1, 1)
+        )
+        rows = torch.stack((normal, mu * matvec(jt, u), mu * matvec(jt, v)), 2)
+        inv = self.inv.expand(worlds, -1).reshape(-1, 1)
+        speed = vel[:, None].expand(-1, self.count, -1).flatten(0, 1)
+        return self.response.cone(
+            rows, gap, inv, speed, mu.square() / self.ratio, groups=self.count
         )
 
 
@@ -338,6 +373,17 @@ class ContactSolver:
             for i, j, pair in candidates(m):
                 self.pairs.append(_Pair(m, i, j, pair, device, dtype))
 
+        self.boxes = None
+        if len(self.pairs) > 1 and all(
+            p.elliptic
+            and p.dim == 3
+            and p.material is None
+            and all(m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX for g in p.geoms)
+            and vars(p.response) == vars(self.pairs[0].response)
+            for p in self.pairs
+        ):
+            self.boxes = _BoxContacts(self.pairs, basis)
+
         self.loss = None
         if not disabled & int(flags.mjDSBL_FRICTIONLOSS):
             self._compile_friction(m, basis)
@@ -388,12 +434,20 @@ class ContactSolver:
             weight = enabled * ((1 - imp) * eq.inv / imp).clamp_min(1e-15).reciprocal()
             rows.append(_Rows(jac, ref, weight.expand_as(error)))
         rows.extend(limit.rows(kin, qpos, qvel) for limit in self.limits)
-        for pair in self.pairs:
-            block = pair.rows(kin, qvel, geom_friction)
-            if isinstance(block, Cone):
-                cones.append(block)
-            else:
-                rows.append(block)
+        # Bound peak scratch for the dense pairwise Hessian products.
+        if (
+            self.boxes is not None
+            and qvel.numel() * qvel.shape[-1] * self.boxes.count * 24 * qvel.element_size()
+            <= 128 * 1024**2
+        ):
+            cones.append(self.boxes.rows(kin, qvel, geom_friction))
+        else:
+            for pair in self.pairs:
+                block = pair.rows(kin, qvel, geom_friction)
+                if isinstance(block, Cone):
+                    cones.append(block)
+                else:
+                    rows.append(block)
         if self.loss is not None:
             jac = self.friction_jac.expand(qvel.shape[0], -1, -1)
             if self.friction_tendons:
@@ -439,7 +493,7 @@ class ContactSolver:
             grad, _ = self._penalty(matvec(rows.jac, acc) - rows.reference, rows.weight)
             result = result - matvec(rows.jac.transpose(1, 2), grad)
         for cone in cones:
-            result = result - cone.project_gradient(cone.residual(acc))
+            result = cone.accumulate(result, -cone.project_gradient(cone.residual(acc)))
         return result
 
     def solve(
@@ -450,6 +504,8 @@ class ContactSolver:
         smooth_acc: Tensor,
         geom_friction: Tensor,
         eq_active: Tensor | None = None,
+        *,
+        fused_solve: bool = False,
     ) -> Tensor:
         """Minimize Gauss' principle plus unilateral, bilateral and cone costs."""
         if not self.active:
@@ -480,15 +536,18 @@ class ContactSolver:
                 r = cone.residual(acceleration)
                 cone_residuals.append(r)
                 if self.cg:
-                    gradient = gradient + cone.project_gradient(r)
+                    gradient = cone.accumulate(gradient, cone.project_gradient(r))
                 else:
                     grad, hess = cone.derivatives(r)
-                    gradient, hessian = gradient + grad, hessian + hess
+                    gradient, hessian = (
+                        cone.accumulate(gradient, grad),
+                        cone.accumulate(hessian, hess),
+                    )
             if self.cg:
                 history = conjugate_direction(kin.mass, gradient, history)
                 direction = history.direction
             else:
-                direction = solve_spd(hessian, -gradient)
+                direction = solve_spd(hessian, -gradient, fused=fused_solve)
             if not self.cg and not (self.pairs or self.limits or self.loss is not None):
                 return acceleration + direction
             linear = (smooth * direction).sum(-1, keepdim=True)
@@ -500,7 +559,7 @@ class ContactSolver:
                 slopes, _ = self._penalty(candidate, weight[:, None])
                 slope = slope + (slopes * along[:, None]).sum(-1)
             for cone, r in zip(cones, cone_residuals, strict=True):
-                slope = slope + cone.slope(r, direction, self.trials)
+                slope = cone.accumulate(slope, cone.slope(r, direction, self.trials))
             if self.cg:
                 # Bracket the directional derivative's zero, then interpolate.
                 # A unit preconditioned step bounds a steepest descent minimum.
