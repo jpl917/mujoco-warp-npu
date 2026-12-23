@@ -104,14 +104,32 @@ class PandaEnv:
 
     Automatic selection enables fused linear solves on Ascend when Triton is
     installed. Set fused_solve=False for the portable tensor implementation.
+
+    physics="ascendc" selects the dedicated five-substep controller. It
+    bypasses StepGraph and updates qpos, qvel, qacc, warmstart and time.
+    Cameras refresh poses themselves. Call forward before reading other
+    derived buffers such as body transforms, forces or the mass matrix.
     """
 
     def __init__(
-        self, worlds=6, device="npu:0", *, graph=True, seed=4171, fused_solve: bool | None = None
+        self,
+        worlds=6,
+        device="npu:0",
+        *,
+        graph=True,
+        seed=4171,
+        fused_solve: bool | None = None,
+        physics="tensor",
     ):
         if type(worlds) is not int or worlds < 1:
             raise ValueError("positive world count required")
         self.host = mujoco.MjModel.from_xml_path(str(ROOT / "panda.xml"))
+        if physics not in ("tensor", "ascendc"):
+            raise ValueError("expected tensor or ascendc physics")
+        if physics == "ascendc":
+            if fused_solve:
+                raise ValueError("Triton linear solves only apply to tensor physics")
+            fused_solve = False
         if fused_solve is None:
             fused_solve = str(device).startswith("npu") and find_spec("triton") is not None
         self.model = put_model(self.host, device=device, iterations=8, fused_solve=fused_solve)
@@ -125,16 +143,24 @@ class PandaEnv:
         self._initial = self.model.qpos0.expand_as(self.data.qpos).clone()
         self._target_index = torch.arange(worlds, device=self.device)
         self.reset()
+        self.native = None
+        if physics == "ascendc":
+            from .native import NativeControl
+
+            self.native = NativeControl(self)
         self.graph = (
-            StepGraph(self.model, self.data) if graph and self.device.type == "npu" else None
+            StepGraph(self.model, self.data)
+            if self.native is None and graph and self.device.type == "npu"
+            else None
         )
-        if self.graph is not None:
+        if self.graph is not None or self.native is not None:
             atexit.register(_release_graph, weakref.ref(self))
 
     def close(self):
-        if self.graph is not None:
+        if self.graph is not None or self.native is not None:
             torch.npu.synchronize(self.device)
             self.graph = None
+            self.native = None
 
     def __enter__(self):
         return self
@@ -194,7 +220,9 @@ class PandaEnv:
         a = torch.minimum(torch.maximum(a, self._limits[:, 0]), self._limits[:, 1])
         d.ctrl[:, :8].copy_(a)
         d.ctrl[:, 8].copy_(a[:, 7])
-        if self.graph is None:
+        if self.native is not None:
+            self.native.advance(d)
+        elif self.graph is None:
             step(self.model, d, nstep=5)
         else:
             for _ in range(5):

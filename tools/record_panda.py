@@ -103,6 +103,7 @@ def record(env, args, camera):
         seed=args.seed,
         views=args.views,
         size=args.size,
+        physics=args.physics,
         stride=args.stride,
         dt_s=0.01,
         textured=args.textured,
@@ -125,6 +126,7 @@ def record(env, args, camera):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("output", type=Path)
+    p.add_argument("--physics", choices=("tensor", "ascendc"), default="tensor")
     p.add_argument("--worlds", type=int, default=6)
     p.add_argument("--views", nargs="+", default=["main", "wrist", "free"])
     p.add_argument("--seed", type=int, default=4171)
@@ -144,7 +146,7 @@ def main():
     if args.worlds * args.size**2 * len(args.views) * 5 * (400 // args.stride) > 2**30:
         p.error("reduce the image batch to at most 1 GiB")
     args.output.mkdir(parents=True)
-    with PandaEnv(args.worlds, seed=args.seed) as env:
+    with PandaEnv(args.worlds, seed=args.seed, physics=args.physics) as env:
         cfg = dict(views=args.views, size=args.size, textured=args.textured)
         context = (
             LiveCamera(env, **cfg) if args.camera_graph else nullcontext(LightField(env, **cfg))

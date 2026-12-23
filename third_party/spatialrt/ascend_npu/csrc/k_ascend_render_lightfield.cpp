@@ -604,7 +604,7 @@ extern "C" __global__ __aicore__ void k_ascend_render_lightfield(
                 int32_t lc = num_bc++;
                 win_done_mask |= (1u << static_cast<uint32_t>(wi));
                 bc_cam_i[lc] = cand_cam;
-                SpatialRTAscendCam c_built = build_camera_inline(cam_deg, nullptr, cand_cam, W, fov_deg, cams_per_world);
+                SpatialRTAscendCam c_built = build_camera_inline(cam_deg, nullptr, cand_cam, W, spatialrt_ascend_dev::mjw_view_fov(fov_deg, prm->shadow_mode, cand_cam), cams_per_world);
                 store_cam_ub(bc_cam_f, bc_cam_wi, lc, c_built);
 
                 if (!has_cached_eye || c_built.eye[0] != cached_ex || c_built.eye[1] != cached_ey || c_built.eye[2] != cached_ez) {
@@ -642,7 +642,7 @@ extern "C" __global__ __aicore__ void k_ascend_render_lightfield(
             int32_t ty = static_cast<int32_t>(cursor % size_t(tiles_y));
             num_bc = 1;
             bc_cam_i[0] = cand_cam;
-            SpatialRTAscendCam c_built = build_camera_inline(cam_deg, nullptr, cand_cam, W, fov_deg, cams_per_world);
+            SpatialRTAscendCam c_built = build_camera_inline(cam_deg, nullptr, cand_cam, W, spatialrt_ascend_dev::mjw_view_fov(fov_deg, prm->shadow_mode, cand_cam), cams_per_world);
             store_cam_ub(bc_cam_f, bc_cam_wi, 0, c_built);
 
             if (!has_cached_eye || c_built.eye[0] != cached_ex || c_built.eye[1] != cached_ey || c_built.eye[2] != cached_ez) {

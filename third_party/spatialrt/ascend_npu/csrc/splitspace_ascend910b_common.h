@@ -10,6 +10,13 @@
 
 namespace spatialrt_ascend_dev {
 
+// Private dual-view launch: tagged shadow_mode stores camera 1 vertical FOV
+// in millidegrees. Neither native pass uses shadow casters in this mode.
+__aicore__ inline float mjw_view_fov(float first, int32_t mode, int32_t camera) {
+    return (camera == 1 && (mode & 0xff000000u) == 0x52000000u)
+        ? static_cast<float>(mode & 0x00ffffff) / 1000.0f : first;
+}
+
 constexpr int MAX_UB_VERTS = 1536;     // 48 KB in UB SRAM
 constexpr int MAX_UB_VIS_TRIS = 1536;  // 12 KB in UB SRAM
 constexpr int MAX_STRIP_PIXELS = 4096; // 32 KB in UB SRAM

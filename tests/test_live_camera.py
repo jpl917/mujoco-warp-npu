@@ -31,7 +31,7 @@ class CameraGraphTests(unittest.TestCase):
         os.getenv("TASK_QUEUE_ENABLE") == "0", "requires synchronous host dispatch"
     )
     def test_replay(self):
-        for size, worlds, tex in [(128, 3, False), (256, 2, True), (512, 1, True)]:
+        for size, worlds, tex in [(128, 3, False), (256, 2, True), (384, 1, True), (512, 1, True)]:
             with self.subTest(size=size), PandaEnv(worlds, DEVICE, graph=False) as env:
                 args = dict(views=("free", "wrist"), size=size, textured=tex)
                 ref = LightField(env, **args)

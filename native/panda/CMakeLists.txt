@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(PandaAscend LANGUAGES C CXX)
+set(RUN_MODE "npu")
+set(ASCEND_CANN_PACKAGE_PATH "$ENV{ASCEND_HOME_PATH}")
+include(${ASCEND_CANN_PACKAGE_PATH}/aarch64-linux/tikcpp/ascendc_kernel_cmake/ascendc.cmake)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/spatialrt/ascend_npu/csrc)
+ascendc_library(panda_step SHARED ${CMAKE_CURRENT_SOURCE_DIR}/step.cpp)

@@ -7,3 +7,4 @@ recursive-include tests *.py *.xml
 
 recursive-include third_party/spatialrt LICENSE NOTICE *.md CMakeLists.txt *.cpp *.h
 recursive-include third_party/panda_assets *
+recursive-include native/panda CMakeLists.txt *.cpp

@@ -80,6 +80,9 @@ inline uint8_t* nz_ptr(const void* p) {
 
 }  // namespace
 
+// Optional internal two-view descriptor extension. The public ABI stays at v3.
+SPATIALRT_ASCEND_API int mjw_spatialrt_pair_fov_v1() { return 1; }
+
 SPATIALRT_ASCEND_API int spatialrt_ascend_kernel_version() {
     return 0x000300;
 }

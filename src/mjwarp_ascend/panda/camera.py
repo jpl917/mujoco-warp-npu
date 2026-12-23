@@ -113,6 +113,7 @@ class LightField:
         self.size = size
         self.names = tuple(views)
         self.views = len(views)
+        self.pack_views = False
         self.batch = env.data.nworld
         if self.batch > 65535:
             raise ValueError("batch too large")
@@ -280,15 +281,16 @@ class LightField:
 
     def _compose(self, eye, axes, name, poses, *, rgb_only=False):
         bg, layers = self._render(camera_angles(eye, axes), poses, self.fov[name])
-        ray = matvec(axes[:, None, None], self.rays[name])
+        rays = self.paired_rays if self.pack_views else self.rays[name]
+        ray = matvec(axes[:, None, None], rays)
         dz = ray[..., 2]
         distance = -eye[:, None, None, 2] / dz.clamp_max(-1e-6)
         points = eye[:, None, None] + distance[..., None] * ray
         x = points[..., 0] - (0.48 if self.panda else 0)
         y = points[..., 1]
         desk = (dz < 0) & (distance > 0) & (x.abs() < 0.68) & (y.abs() < 0.68)
-        u = ((x / 1.36 + 0.5) * 1024).clamp(0, 1023).long()
-        v = ((0.5 - y / 1.36) * 1024).clamp(0, 1023).long()
+        u = ((x / 1.36 + 0.5) * 1024).clamp(0, 1023).int()
+        v = ((0.5 - y / 1.36) * 1024).clamp(0, 1023).int()
         rgb = self.wood.index_select(0, (v * 1024 + u).flatten()).reshape(*x.shape, 3).float() / 255
         if self.panda:
             stripe = ((x - 0.145).abs() < 0.055) & (y.abs() < 0.27)
@@ -319,16 +321,29 @@ class LightField:
         x, y, z = d.xpos.unbind(-1)
         world = torch.cat((torch.stack((-x, y, z), -1) * 100, orientation(d.xmat)), -1)
         poses = [world.index_select(1, i).contiguous() for i, _ in self.groups]
-        results = []
-        for name in self.names:
-            eye, axes = self.free if name == "free" else self.poses[name].compute(d.xpos, d.xmat)
-            rgb, depth = self._compose(eye, axes, name, poses, rgb_only=rgb_only)
-            results.append((rgb,) if rgb_only else (rgb, depth, eye, axes))
-        color = torch.stack([part[0] for part in results], 1)
+        cameras = [
+            self.free if name == "free" else self.poses[name].compute(d.xpos, d.xmat)
+            for name in self.names
+        ]
+        if self.pack_views:
+            # A single world broadcasts its shading inputs across the view batch.
+            eye, axes = (torch.cat(parts, 0) for parts in zip(*cameras, strict=True))
+            transforms = [pose.expand(self.views, -1, -1).contiguous() for pose in poses]
+            rgb, depth = self._compose(eye, axes, self.names[0], transforms, rgb_only=rgb_only)
+            color = rgb.unsqueeze(0)
+            if not rgb_only:
+                z, eye, axes = depth.unsqueeze(0), eye.unsqueeze(0), axes.unsqueeze(0)
+        else:
+            results = []
+            for name, (eye, axes) in zip(self.names, cameras, strict=True):
+                rgb, depth = self._compose(eye, axes, name, poses, rgb_only=rgb_only)
+                results.append((rgb,) if rgb_only else (rgb, depth, eye, axes))
+            color = torch.stack([part[0] for part in results], 1)
+            if not rgb_only:
+                z, eye, axes = (torch.stack([part[i] for part in results], 1) for i in (1, 2, 3))
         if style is not None:
             gain = style.tint.mean(dim=1)[:, None, :, None, None]
             color = (color.float() * gain).round().clamp(0, 255).byte()
         if rgb_only:
             return color
-        z, eye, axes = (torch.stack([part[i] for part in results], 1) for i in (1, 2, 3))
         return VisualFrame(color, z, torch.full_like(z, -1, dtype=torch.int32), eye, axes)

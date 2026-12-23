@@ -27,7 +27,25 @@ class _GraphRenderer(LightField):
         # Private tile scratch: 48 AIV cores x 256 tiles x 1792 FP32 values.
         self.workspace = torch.empty(48 * 256 * 1792, device=self.device, dtype=torch.float32)
         self.tiles = self.size // 16
-        self.cores = min(self.tiles * self.batch, 48)
+        # Two 384 px cameras fill all 48 row workers. Keep individual
+        # rays and projection angles. Older SpatialRT builds render serially.
+        self.second_fov = 0
+        if (
+            self.batch == 1
+            and self.views == 2
+            and self.tiles <= 24
+            and hasattr(self.lib, "mjw_spatialrt_pair_fov_v1")
+        ):
+            angle = self.fov[self.names[1]]
+            if 0 < angle < 180 and round(angle * 1000) / 1000 == angle:
+                self.second_fov = 0x52000000 | round(angle * 1000)
+                self.pack_views = True
+                self.paired_rays = torch.stack([self.rays[name] for name in self.names])
+        self.images = self.views if self.pack_views else self.batch
+        if self.pack_views:
+            self.scratch = self.scratch.new_empty((self.images, *self.scratch.shape[1:]))
+            self.index = self.index.new_zeros(self.images)
+        self.cores = min(self.tiles * self.images, 48)
         self.params = {}
         for fov in self.fov.values():
             self.params[fov] = [self._descriptor(fov)]
@@ -44,7 +62,7 @@ class _GraphRenderer(LightField):
             "<14i2f",
             a,
             b,
-            self.batch,
+            self.images,
             v,
             t,
             link_count,
@@ -52,7 +70,7 @@ class _GraphRenderer(LightField):
             self.size,
             self.tiles,
             self.tiles,
-            0,
+            self.second_fov,
             1,
             1,
             self.cores,
@@ -64,7 +82,7 @@ class _GraphRenderer(LightField):
     def _render(self, cam, poses, fov):
         def frame():
             return torch.empty(
-                self.batch, self.size, self.size, 4, dtype=torch.float16, device=self.device
+                self.images, self.size, self.size, 4, dtype=torch.float16, device=self.device
             )
 
         bg = frame()

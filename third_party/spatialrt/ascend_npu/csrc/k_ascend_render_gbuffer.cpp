@@ -207,7 +207,7 @@ extern "C" __global__ __aicore__ void k_ascend_render_gbuffer(
 
         if (cam_i != cached_cam_i) {
             cached_cam_i = cam_i;
-            cam = build_camera_inline(cam_deg, bg_indices, cam_i, W, fov_deg, cams_per_world);
+            cam = build_camera_inline(cam_deg, bg_indices, cam_i, W, spatialrt_ascend_dev::mjw_view_fov(fov_deg, prm->shadow_mode, cam_i), cams_per_world);
             if (has_dyn) {
                 project_and_shade_verts_simd(
                     V, L, W, H, exp_scale, cam,

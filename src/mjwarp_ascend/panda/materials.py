@@ -21,12 +21,12 @@ def sample(colors, point):
 
     major = select(x, y, z)
     scale = major.abs().clamp_min(1e-6)
-    axis = (~first).long() + (~first & ~second).long()
-    face = axis * 2 + (major < 0).long()
+    axis = (~first).int() + (~first & ~second).int()
+    face = axis * 2 + (major < 0).int()
     side = colors.shape[1]
 
     def pixel(v):
-        return ((v / scale + 1) * (side * 0.5)).clamp(0, side - 1).long()
+        return ((v / scale + 1) * (side * 0.5)).clamp(0, side - 1).int()
 
     u = pixel(select(y, z, x))
     v = pixel(select(z, x, y))
